@@ -1,0 +1,13 @@
+# Apply this overlay with build --variant variants/example.yaml. It does
+# not change the master. Use IDs and tags from the master's experience list.
+filter:
+  ids: [operations-analyst]
+  tags: [analytics]
+headline:
+  es: Analista de datos
+  en: Data Analyst
+# Override bullets for a matching experience ID without copying the entry.
+experience_bullets:
+  operations-analyst:
+    - es: Automaticé los informes semanales de operaciones.
+      en: Automated weekly operations reporting.

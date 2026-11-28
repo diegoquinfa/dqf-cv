@@ -1,0 +1,50 @@
+# Replace this fictional profile with your own. Keep es and en for translated
+# fields; a plain string is shared by both languages.
+name: Jamie Example
+headline:
+  es: Analista de operaciones
+  en: Operations Analyst
+location:
+  es: Ciudad de Ejemplo
+  en: Example City
+email: jamie@example.com
+phone: "+1 202-555-0150"
+# Use full URLs with descriptive labels; the exported links are clickable.
+links:
+  - label: { es: Portafolio, en: Portfolio }
+    url: https://example.com/portfolio
+summary:
+  es: Mejora de procesos y análisis de datos para equipos de operaciones.
+  en: Process improvement and data analysis for operations teams.
+
+# Keep experience IDs stable so variants can target them. Dates use numbers;
+# omit end for a current position. Use factual, specific achievements.
+experience:
+  - id: operations-analyst
+    tags: [analytics, operations]
+    company: Example Services
+    role: { es: Analista de operaciones, en: Operations Analyst }
+    start: { year: 2024, month: 3 }
+    bullets:
+      - es: Automaticé informes semanales y reduje dos horas de trabajo manual.
+        en: Automated weekly reports, saving two hours of manual work.
+
+skills:
+  - id: analysis
+    category: { es: Análisis, en: Analysis }
+    items: [SQL, Excel]
+education:
+  - institution: Example University
+    degree: { es: Licenciatura en Administración, en: Bachelor's in Business Administration }
+    end: { year: 2023, month: 6 }
+languages:
+  - name: { es: Inglés, en: English }
+    level: { es: Avanzado, en: Advanced }
+
+# Optional sections may be omitted or left empty. Keep the CV to one page
+# unless a longer document is needed. Available fonts: serif or sans.
+projects: []
+certifications: []
+settings:
+  max_pages: 1
+  font: serif

@@ -28,6 +28,10 @@ JSON Schemas of the master (`cv_document`) and overlay (`cv_variant`).
   a current role.
 - Use stable experience IDs and factual bullets. Use tags for targeted
   variants. Omit `projects` and `certifications` if not needed.
+- Add a short paragraph in `education[].description`, a list of achievements
+  in `education[].bullets`, or both. These optional fields appear below the
+  degree and dates. Each value can be bilingual or a shared string. Omit
+  unused fields to keep the CV compact.
 - The variant can filter experience by IDs and/or tags and override the
   headline, summary, skills, or bullets by experience ID. Applying it does
   not rewrite the master.

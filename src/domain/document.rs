@@ -72,6 +72,10 @@ pub struct Education {
     pub location: Option<LocalizedText>,
     pub start: Option<Date>,
     pub end: Option<Date>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<LocalizedText>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bullets: Vec<LocalizedText>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -195,6 +199,11 @@ impl CvDocument {
             education.degree.validate(&format!("{path}.degree"))?;
             validate_optional_text(education.location.as_ref(), &format!("{path}.location"))?;
             validate_dates(education.start, education.end, &path)?;
+            validate_optional_text(
+                education.description.as_ref(),
+                &format!("{path}.description"),
+            )?;
+            validate_texts(&education.bullets, &format!("{path}.bullets"))?;
         }
         for (index, language) in self.languages.iter().enumerate() {
             language

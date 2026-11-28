@@ -25,6 +25,8 @@ pub(super) fn localize<'a>(doc: &'a CvDocument, language: Language) -> Result<Va
             "institution": text(&entry.institution),
             "location": optional(entry.location.as_ref()),
             "date": format_dates(entry.start, entry.end, language)?,
+            "description": optional(entry.description.as_ref()),
+            "bullets": bullets(&entry.bullets),
         }))
     })?;
     let certifications = collect(&doc.certifications, |entry| {

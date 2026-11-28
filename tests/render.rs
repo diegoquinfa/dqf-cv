@@ -307,6 +307,63 @@ fn optional_sections_are_omitted_independently() {
 }
 
 #[test]
+fn education_details_render_in_order_and_in_the_selected_language() {
+    let yaml = include_str!("fixtures/synthetic-cv.yaml").replace(
+        "languages:\n",
+        concat!(
+            "    description: { es: Formación práctica, en: Practical training }\n",
+            "    bullets: [{ es: Proyecto de software, en: Software project }, Hackathon]\n",
+            "languages:\n",
+        ),
+    );
+    let doc = CvDocument::from_yaml(&yaml).unwrap();
+    for (language, degree, description, bullet, languages, other_description, other_bullet) in [
+        (
+            Language::En,
+            "Computer Science Jun 2023",
+            "Practical training",
+            "Software project",
+            "Languages",
+            "Formación práctica",
+            "Proyecto de software",
+        ),
+        (
+            Language::Es,
+            "Informática Jun. 2023",
+            "Formación práctica",
+            "Proyecto de software",
+            "Idiomas",
+            "Practical training",
+            "Software project",
+        ),
+    ] {
+        let (_, _, text) = one_page(&doc, language);
+        assert_order(
+            &text,
+            &[degree, description, bullet, "Hackathon", languages],
+        );
+        assert!(!text.contains(other_description), "{text}");
+        assert!(!text.contains(other_bullet), "{text}");
+    }
+}
+
+#[test]
+fn empty_education_details_leave_the_default_layout_unchanged() {
+    let yaml = include_str!("fixtures/synthetic-cv.yaml").replace(
+        "languages:\n",
+        "    description: null\n    bullets: []\nlanguages:\n",
+    );
+    let doc = CvDocument::from_yaml(&yaml).unwrap();
+    let (legacy, legacy_page, _) = one_page(&fixture(), Language::En);
+    let (empty, empty_page, text) = one_page(&doc, Language::En);
+    assert!(text.contains("Example University Computer Science Jun 2023 Languages"));
+    assert_eq!(
+        empty.get_page_content(empty_page),
+        legacy.get_page_content(legacy_page)
+    );
+}
+
+#[test]
 fn render_validates_in_memory_documents() {
     let mut doc = fixture();
     doc.email.clear();

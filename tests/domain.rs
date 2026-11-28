@@ -2,6 +2,80 @@ use dqf_cv::domain::{CvDocument, CvVariant, DateRange, Font, Language, Section, 
 
 const MASTER: &str = include_str!("fixtures/synthetic-cv.yaml");
 
+fn with_education_details(fields: &str) -> String {
+    MASTER.replace("languages:\n", &format!("{fields}languages:\n"))
+}
+
+#[test]
+fn parses_education_details_and_omits_unset_defaults_on_serialization() {
+    let yaml = with_education_details(concat!(
+        "    description: { es: Formación práctica, en: Practical training }\n",
+        "    bullets: [Hackathon, { es: Proyecto de software, en: Software project }]\n",
+    ));
+    let cv = CvDocument::from_yaml(&yaml).unwrap();
+    let details = serde_json::to_value(&cv.education[0]).unwrap();
+    assert_eq!(
+        details["description"],
+        serde_json::json!({"es": "Formación práctica", "en": "Practical training"})
+    );
+    assert_eq!(
+        details["bullets"],
+        serde_json::json!(["Hackathon", {"es": "Proyecto de software", "en": "Software project"}])
+    );
+
+    let legacy = CvDocument::from_yaml(MASTER).unwrap();
+    let empty = CvDocument::from_yaml(&with_education_details(
+        "    description: null\n    bullets: []\n",
+    ))
+    .unwrap();
+    assert_eq!(legacy, empty);
+    let serialized = serde_json::to_value(&empty.education[0]).unwrap();
+    assert!(serialized.get("description").is_none());
+    assert!(serialized.get("bullets").is_none());
+}
+
+#[test]
+fn rejects_blank_education_details_with_localized_field_paths() {
+    for (fields, path) in [
+        ("    description: '  '\n", "education[0].description"),
+        (
+            "    description: { es: Formación práctica, en: '  ' }\n",
+            "education[0].description.en",
+        ),
+        ("    bullets: ['  ']\n", "education[0].bullets[0]"),
+        (
+            "    bullets: [Hackathon, { es: '  ', en: Software project }]\n",
+            "education[0].bullets[1].es",
+        ),
+    ] {
+        let error = CvDocument::from_yaml(&with_education_details(fields)).unwrap_err();
+        assert_eq!(error.to_string(), format!("{path}: must not be blank"));
+    }
+}
+
+#[test]
+fn exports_optional_localized_education_fields_in_master_schema() {
+    let document = serde_json::to_value(CvDocument::json_schema()).unwrap();
+    let education = &document["$defs"]["Education"];
+    assert_eq!(
+        education["required"],
+        serde_json::json!(["institution", "degree"])
+    );
+    let properties = &education["properties"];
+    let description = properties["description"]["anyOf"].as_array().unwrap();
+    assert!(
+        description
+            .iter()
+            .any(|choice| choice["$ref"] == "#/$defs/LocalizedText")
+    );
+    assert!(description.iter().any(|choice| choice["type"] == "null"));
+    assert_eq!(properties["bullets"]["type"], "array");
+    assert_eq!(
+        properties["bullets"]["items"]["$ref"],
+        "#/$defs/LocalizedText"
+    );
+}
+
 #[test]
 fn parses_ordered_skill_groups_with_localized_titles_and_optional_ids() {
     use Language::{En, Es};

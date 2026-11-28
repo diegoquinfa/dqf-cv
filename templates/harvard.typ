@@ -75,6 +75,8 @@
     block(below: 0.45em)[
       #entry-row(strong(entry.institution), if entry.location != none { text(entry.location) })
       #entry-row(emph(entry.degree), if entry.date != none { text(entry.date) })
+      #if entry.description != none { text(entry.description) }
+      #bullets(entry.bullets)
     ]
   }
 }

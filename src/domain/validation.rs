@@ -81,7 +81,14 @@ pub(super) fn validate_dates(
     }
     if let Some(date) = end {
         date.validate(&format!("{path}.end"))?;
-        if start.is_some_and(|start| date < start) {
+        if start.is_some_and(|start| {
+            date.year < start.year
+                || (date.year == start.year
+                    && date
+                        .month
+                        .zip(start.month)
+                        .is_some_and(|(end, start)| end < start))
+        }) {
             return Err(invalid(format!("{path}.end"), "must not precede start"));
         }
     }

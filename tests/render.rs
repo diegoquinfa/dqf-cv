@@ -1,6 +1,6 @@
-use dqf_cv::domain::{CvDocument, CvLanguage, Font, Language, LocalizedText};
+use dqf_cv::domain::{CvDocument, CvLanguage, Font, Language, Link, LocalizedText};
 use dqf_cv::render::{RenderError, render_pdf};
-use lopdf::{Document, ObjectId};
+use lopdf::{Document, Object, ObjectId};
 
 fn fixture() -> CvDocument {
     CvDocument::from_yaml(include_str!("fixtures/synthetic-cv.yaml")).unwrap()
@@ -90,10 +90,8 @@ fn english_cv_has_letter_size_clickable_contact_and_linear_text() {
             "Summary",
             "I build tools",
             "Experience",
-            "Engineer",
-            "Example Labs",
-            "Nov 2025 – Present",
-            "Remote",
+            "Example Labs Example City | Remote",
+            "Engineer Nov 2025 – Present",
             "Wrote a library",
             "Example Works",
             "Feb 2024 – Oct 2025",
@@ -103,9 +101,8 @@ fn english_cv_has_letter_size_clickable_contact_and_linear_text() {
             "Databases and infrastructure: PostgreSQL",
             "Spoken presentations: Conference talks",
             "Education",
-            "Computer Science",
             "Example University",
-            "Jun 2023",
+            "Computer Science Jun 2023",
             "Languages",
             "English: Fluent",
             "Projects",
@@ -117,6 +114,116 @@ fn english_cv_has_letter_size_clickable_contact_and_linear_text() {
             "Example Academy",
         ],
     );
+}
+
+#[test]
+fn visible_contact_urls_stay_whole_when_the_contact_row_wraps() {
+    let mut doc = fixture();
+    doc.location = LocalizedText::Plain("Example City, Example Region, Example Country".into());
+    let labels = [
+        "portfolio.example.com",
+        "github.com/very-long-synthetic-handle",
+        "linkedin.com/in/very-long-synthetic-handle",
+    ];
+    doc.links = labels
+        .into_iter()
+        .map(|label| Link {
+            label: LocalizedText::Plain(label.into()),
+            url: format!("https://{label}"),
+        })
+        .collect();
+    let (_, _, text) = one_page(&doc, Language::En);
+    assert_order(&text, &labels);
+}
+
+#[test]
+fn harvard_places_company_and_institution_above_role_and_degree() {
+    let mut doc = fixture();
+    doc.education[0].location = Some(LocalizedText::Plain("Campus City".into()));
+    doc.education[0].end.as_mut().unwrap().month = None;
+    let (pdf, page, _) = one_page(&doc, Language::En);
+    let fonts = pdf.get_page_fonts(page).unwrap();
+    let mut font = None;
+    let mut position = (0.0, 0.0);
+    let mut transform = (1.0, 1.0, 0.0, 0.0);
+    let mut stack = Vec::new();
+    let mut runs = Vec::new();
+    for op in pdf.get_and_decode_page_content(page).unwrap().operations {
+        let value = |index: usize| op.operands[index].as_float().unwrap();
+        match op.operator.as_str() {
+            "q" => stack.push(transform),
+            "Q" => transform = stack.pop().unwrap(),
+            "cm" => {
+                // Typst positions text via graphics transforms, not just text matrices.
+                let (sx, sy, x, y) = transform;
+                assert_eq!((value(1), value(2)), (0.0, 0.0));
+                transform = (
+                    sx * value(0),
+                    sy * value(3),
+                    x + sx * value(4),
+                    y + sy * value(5),
+                );
+            }
+            "Tf" => font = Some(fonts[op.operands[0].as_name().unwrap()]),
+            "Tm" => {
+                let (sx, sy, x, y) = transform;
+                position = (x + sx * value(4), y + sy * value(5));
+            }
+            "TJ" | "Tj" => {
+                let font = font.unwrap();
+                let encoding = font.get_font_encoding(&pdf).unwrap();
+                let parts = match op.operands.as_slice() {
+                    [Object::Array(parts)] => parts,
+                    parts => parts,
+                };
+                let text: String = parts
+                    .iter()
+                    .filter_map(|part| part.as_str().ok())
+                    .map(|bytes| Document::decode_text(&encoding, bytes).unwrap())
+                    .collect();
+                let font_name = font.get(b"BaseFont").unwrap().as_name().unwrap();
+                let font_name = std::str::from_utf8(font_name).unwrap();
+                runs.push((text, position, font_name));
+            }
+            _ => {}
+        }
+    }
+    let run = |needle: &str| {
+        runs.iter()
+            .find(|(text, _, _)| text == needle)
+            .unwrap_or_else(|| panic!("missing text run {needle:?}: {runs:?}"))
+    };
+    for (upper_left, upper_right, lower_left, lower_right) in [
+        (
+            "Example Labs",
+            "Example City | Remote",
+            "Engineer",
+            "Nov 2025 – Present",
+        ),
+        (
+            "Example University",
+            "Campus City",
+            "Computer Science",
+            "2023",
+        ),
+    ] {
+        let (_, (ul_x, ul_y), ul_font) = run(upper_left);
+        let (_, (ur_x, ur_y), _) = run(upper_right);
+        let (_, (ll_x, ll_y), ll_font) = run(lower_left);
+        let (_, (lr_x, lr_y), _) = run(lower_right);
+        assert!(
+            (ul_y - ur_y).abs() < 0.1,
+            "{upper_left} and {upper_right} must share a row"
+        );
+        assert!(
+            (ll_y - lr_y).abs() < 0.1,
+            "{lower_left} and {lower_right} must share a row"
+        );
+        assert!(ul_y - ll_y > 5.0, "{upper_left} must be above {lower_left}");
+        assert!(ur_x > ul_x && lr_x > ll_x);
+        assert!(ul_font.contains("Bold"), "{ul_font}");
+        assert!(ll_font.contains("Italic"), "{ll_font}");
+    }
 }
 
 #[test]
@@ -137,10 +244,8 @@ fn spanish_cv_localizes_headings_dates_and_skills_and_joins_languages_inline() {
             "Resumen",
             "Construyo herramientas",
             "Experiencia",
-            "Ingeniera",
-            "Example Labs",
-            "Nov. 2025 – Actualidad",
-            "Remoto",
+            "Example Labs Example City | Remoto",
+            "Ingeniera Nov. 2025 – Actualidad",
             "Escribí una biblioteca",
             "Feb. 2024 – Oct. 2025",
             "Habilidades técnicas",

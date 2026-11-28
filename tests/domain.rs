@@ -145,6 +145,41 @@ fn formats_date_ranges_and_section_headings_per_language() {
 }
 
 #[test]
+fn accepts_mixed_precision_in_the_same_year_but_rejects_earlier_end_years() {
+    let start = "year: 2024, month: 2";
+    let end = "year: 2025, month: 10";
+    for (start_date, end_date, expected) in [
+        ("year: 2025, month: 2", "year: 2025", "Feb 2025 – 2025"),
+        ("year: 2025", "year: 2025, month: 2", "2025 – Feb 2025"),
+    ] {
+        let yaml = MASTER.replace(start, start_date).replace(end, end_date);
+        let cv = CvDocument::from_yaml(&yaml).unwrap();
+        let entry = &cv.experience[1];
+        assert_eq!(
+            DateRange {
+                start: entry.start.unwrap(),
+                end: entry.end,
+            }
+            .format(Language::En)
+            .unwrap(),
+            expected
+        );
+    }
+
+    for (start_date, end_date) in [
+        ("year: 2025", "year: 2024"),
+        ("year: 2025, month: 2", "year: 2024"),
+        ("year: 2025", "year: 2024, month: 12"),
+    ] {
+        let yaml = MASTER.replace(start, start_date).replace(end, end_date);
+        assert_eq!(
+            CvDocument::from_yaml(&yaml).unwrap_err().to_string(),
+            "experience[1].end: must not precede start"
+        );
+    }
+}
+
+#[test]
 fn rejects_invalid_yaml_and_reports_semantic_field_paths() {
     for (from, to, expected) in [
         ("email:", "emali:", "unknown field `emali`"),
@@ -346,10 +381,10 @@ fn exports_master_and_variant_schemas_with_strict_shape_and_defaults() {
         document["$defs"]["Font"]["enum"],
         serde_json::json!(["serif", "sans"])
     );
-    assert_eq!(
-        document["$defs"]["Date"]["properties"]["month"]["maximum"],
-        12
-    );
+    let date = &document["$defs"]["Date"];
+    assert_eq!(date["required"], serde_json::json!(["year"]));
+    assert_eq!(date["properties"]["month"]["minimum"], 1);
+    assert_eq!(date["properties"]["month"]["maximum"], 12);
 
     let text_schema = &document["$defs"]["LocalizedText"];
     let choices = text_schema["anyOf"].as_array().unwrap();

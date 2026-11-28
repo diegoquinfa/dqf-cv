@@ -3,7 +3,9 @@
 ## Layout and audit
 
 - Keep one US Letter column, conventional section headings, selectable text,
-  and contact information in the body. Use descriptive, clickable links.
+  and contact information in the body. Use visible short URLs as clickable link
+  labels, such as `github.com/handle`, not just `GitHub`. Text-only ATS parsers
+  may discard the hidden destination. Keep the full HTTPS URL in `url`.
 - Avoid tables, icons, graphics, and text positioned outside the reading flow.
   Use concise, factual bullets and include relevant terms only when supported
   by the candidate's experience.
@@ -20,8 +22,10 @@ Start from the [fictional master](../assets/cv.master.yaml) and see the
 JSON Schemas of the master (`cv_document`) and overlay (`cv_variant`).
 
 - Use `{ es: ..., en: ... }` for translated values or a shared string when both
-  languages should read the same. Use `{ year: 2024, month: 3 }` for dates;
-  omit the end date for a current role.
+  languages should read the same.
+- Use `{ year: 2025 }` when only the year is known, or `{ year: 2025, month: 11 }`
+  when the month is known (`1`–`12`). A range can mix both forms. Omit `end` for
+  a current role.
 - Use stable experience IDs and factual bullets. Use tags for targeted
   variants. Omit `projects` and `certifications` if not needed.
 - The variant can filter experience by IDs and/or tags and override the

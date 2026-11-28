@@ -9,16 +9,17 @@ location:
   en: Example City
 email: jamie@example.com
 phone: "+1 202-555-0150"
-# Use full URLs with descriptive labels; the exported links are clickable.
+# Use a short visible URL as the label so text-only ATS parsers can read it.
+# Keep the full HTTPS destination in url.
 links:
-  - label: { es: Portafolio, en: Portfolio }
+  - label: example.com/portfolio
     url: https://example.com/portfolio
 summary:
   es: Mejora de procesos y análisis de datos para equipos de operaciones.
   en: Process improvement and data analysis for operations teams.
 
-# Keep experience IDs stable so variants can target them. Dates use numbers;
-# omit end for a current position. Use factual, specific achievements.
+# Keep experience IDs stable so variants can target them. Dates require year;
+# month is optional (1–12). Omit end for a current position.
 experience:
   - id: operations-analyst
     tags: [analytics, operations]
@@ -36,7 +37,7 @@ skills:
 education:
   - institution: Example University
     degree: { es: Licenciatura en Administración, en: Bachelor's in Business Administration }
-    end: { year: 2023, month: 6 }
+    end: { year: 2023 }
 languages:
   - name: { es: Inglés, en: English }
     level: { es: Avanzado, en: Advanced }

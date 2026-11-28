@@ -82,8 +82,9 @@ impl LocalizedText {
 pub struct Date {
     #[schemars(range(min = 1, max = 9999))]
     pub year: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 12))]
-    pub month: u8,
+    pub month: Option<u8>,
 }
 
 impl Date {
@@ -99,13 +100,16 @@ impl Date {
                 "must be between 1 and 9999",
             ));
         }
-        if !(1..=12).contains(&self.month) {
+        if self.month.is_some_and(|month| !(1..=12).contains(&month)) {
             return Err(invalid(format!("{path}.month"), "must be between 1 and 12"));
         }
         Ok(())
     }
 
     fn localized(self, language: Language) -> String {
+        let Some(month) = self.month else {
+            return format!("{:04}", self.year);
+        };
         let months = match language {
             Language::En => [
                 "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -115,7 +119,7 @@ impl Date {
                 "Nov.", "Dic.",
             ],
         };
-        format!("{} {}", months[usize::from(self.month - 1)], self.year)
+        format!("{} {}", months[usize::from(month - 1)], self.year)
     }
 }
 
@@ -173,15 +177,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn year_only_date_formats_in_both_languages_and_serializes_without_month() {
+        let date: Date = serde_saphyr::from_str("{ year: 2025 }").unwrap();
+        assert_eq!(date.format(Language::En).unwrap(), "2025");
+        assert_eq!(date.format(Language::Es).unwrap(), "2025");
+        assert_eq!(
+            serde_json::to_value(date).unwrap(),
+            serde_json::json!({ "year": 2025 })
+        );
+    }
+
+    #[test]
     fn formats_single_dates_and_rejects_invalid_dates_without_panicking() {
         let december = Date {
             year: 2024,
-            month: 12,
+            month: Some(12),
         };
         assert_eq!(december.format(Language::Es).unwrap(), "Dic. 2024");
         assert_eq!(
             Date {
-                month: 0,
+                month: Some(0),
                 ..december
             }
             .format(Language::En)
@@ -205,9 +220,12 @@ mod tests {
     fn date_range_rejects_reverse_order_and_accepts_same_month() {
         let start = Date {
             year: 2025,
-            month: 11,
+            month: Some(11),
         };
-        let previous = Date { month: 10, ..start };
+        let previous = Date {
+            month: Some(10),
+            ..start
+        };
         assert_eq!(
             DateRange {
                 start,

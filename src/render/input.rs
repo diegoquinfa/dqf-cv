@@ -10,16 +10,9 @@ pub(super) fn localize<'a>(doc: &'a CvDocument, language: Language) -> Result<Va
     let bullets = |values: &'a [LocalizedText]| values.iter().map(text).collect::<Vec<_>>();
 
     let experience = collect(&doc.experience, |entry| {
-        let title = [
-            optional(entry.role.as_ref()),
-            optional(entry.company.as_ref()),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" — ");
         Ok(json!({
-            "title": title,
+            "company": optional(entry.company.as_ref()),
+            "role": optional(entry.role.as_ref()),
             "location": optional(entry.location.as_ref()),
             "work_mode": optional(entry.work_mode.as_ref()),
             "date": format_dates(entry.start, entry.end, language)?,

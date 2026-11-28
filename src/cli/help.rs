@@ -4,7 +4,8 @@ macro_rules! guide {
             $command,
             "\n\nHarvard ATS rules:\n",
             "  Use one US Letter column, standard section headings, and selectable text.\n",
-            "  Keep contact details in the body and use clickable links. Avoid icons,\n",
+            "  Keep contact details in the body. Use short URLs as clickable link labels\n",
+            "  (e.g. github.com/handle) so text-only parsers can read them. Avoid icons,\n",
             "  graphics, and tables. Aim for one page; check the extracted reading order."
         )
     };
@@ -56,6 +57,7 @@ pub(super) const BUILD: &str = guide!(
     "Workflow:
   Validate the input master and optional variant, render the selected language,
   and write the PDF (creating parent directories) before auditing it.
+  Dates require a year: use { year: 2025 } or add an optional month (1–12).
   The variant and --max-pages affect only this build; the master is not changed.
   The page limit comes from the resolved CV (default: 1) unless overridden.
   A failed audit keeps the PDF for inspection. --allow-ats-errors changes the

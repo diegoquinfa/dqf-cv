@@ -19,6 +19,12 @@
   block(sticky: true, title + if date != none { h(1fr) + box(text(date)) })
 }
 
+#let entry-row(left, right) = if left != none or right != none {
+  block(above: 0pt, below: 0pt, sticky: true,
+    left + if right != none { h(1fr) + box(right) },
+  )
+}
+
 #let details(parts) = {
   let present = parts.filter(part => part != none)
   if present.len() > 0 { text(present.join(" | ")) }
@@ -32,7 +38,7 @@
   #strong(cv.headline) \
   #(
     (text(cv.location), linked(cv.email, "mailto:" + cv.email), text(cv.phone))
-    + cv.links.map(entry => linked(entry.label, entry.url))
+    + cv.links.map(entry => box(linked(entry.label, entry.url)))
   ).join[ | ]
 ])
 
@@ -43,8 +49,8 @@
   section(cv.headings.experience)
   for entry in cv.experience {
     block(below: 0.5em)[
-      #dated(if entry.title != "" { strong(entry.title) } else { [] }, entry.date)
-      #details((entry.location, entry.work_mode))
+      #entry-row(if entry.company != none { strong(entry.company) }, details((entry.location, entry.work_mode)))
+      #entry-row(if entry.role != none { emph(entry.role) }, if entry.date != none { text(entry.date) })
       #bullets(entry.bullets)
     ]
   }
@@ -67,8 +73,8 @@
   section(cv.headings.education)
   for entry in cv.education {
     block(below: 0.45em)[
-      #dated(strong(entry.degree) + text(" — " + entry.institution), entry.date)
-      #details((entry.location,))
+      #entry-row(strong(entry.institution), if entry.location != none { text(entry.location) })
+      #entry-row(emph(entry.degree), if entry.date != none { text(entry.date) })
     ]
   }
 }

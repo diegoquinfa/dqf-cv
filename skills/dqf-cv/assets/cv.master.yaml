@@ -8,13 +8,15 @@ location:
   en: Example City
 email: avery@example.com
 phone: "+1 202-555-0142"
+# Use a short visible URL as the label so text-only ATS parsers can read it.
 links:
-  - label: { es: Portafolio, en: Portfolio }
+  - label: example.com/portfolio
     url: https://example.com/portfolio
 summary:
   es: Analizo datos y automatizo informes para equipos de operaciones.
   en: I analyze data and automate reports for operations teams.
 
+# Dates require year; month is optional (1–12). Omit end for a current role.
 experience:
   - id: reporting-analyst
     tags: [analytics, reporting]
@@ -32,7 +34,7 @@ skills:
 education:
   - institution: Example University
     degree: { es: Licenciatura en Estadística, en: Bachelor's in Statistics }
-    end: { year: 2023, month: 6 }
+    end: { year: 2023 }
 languages:
   - name: { es: Inglés, en: English }
     level: { es: Avanzado, en: Advanced }

@@ -171,6 +171,9 @@ fn root_and_each_subcommand_have_progressive_help() {
         assert!(stdout(&mcp).contains(text));
     }
     assert!(!stdout(&mcp).contains("not yet available"));
+    let build = dir.run(&["build", "--help"], 0);
+    assert!(stdout(&build).contains("{ year: 2025 }"));
+    assert!(stdout(&build).contains("github.com/handle"));
     assert!(fs::read_dir(&dir.0).unwrap().next().is_none());
 }
 

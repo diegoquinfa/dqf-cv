@@ -219,7 +219,11 @@ fn harvard_places_company_and_institution_above_role_and_degree() {
             (ll_y - lr_y).abs() < 0.1,
             "{lower_left} and {lower_right} must share a row"
         );
-        assert!(ul_y - ll_y > 5.0, "{upper_left} must be above {lower_left}");
+        assert!(
+            ul_y - ll_y >= 11.5,
+            "{upper_left} must leave readable vertical clearance above {lower_left} (got {:.2}pt)",
+            ul_y - ll_y
+        );
         assert!(ur_x > ul_x && lr_x > ll_x);
         assert!(ul_font.contains("Bold"), "{ul_font}");
         assert!(ll_font.contains("Italic"), "{ll_font}");

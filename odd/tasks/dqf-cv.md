@@ -69,7 +69,7 @@ Branch: `feat/dqf-cv-mvp` | Delivery: `ask-on-risk` | Forecast: ~1,660 authored 
 
 ## Tasks
 
-- [ ] **T1** — Rust workspace scaffold + bilingual YAML domain model, variant merger, and `schemars` JSON Schema | Specs: S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (Cargo dependencies & initial build)` | Est: ~300 lines | Commit: pending
+- [x] **T1** — Rust workspace scaffold + bilingual YAML domain model, variant merger, and `schemars` JSON Schema | Specs: S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (Cargo dependencies & initial build)` | Est: ~300 lines | Commit: `a3b0e84` (11/11 tests, clippy `-D warnings`, pure-Rust `serde-saphyr 2.2.0`)
 - [ ] **T2** — Embedded Typst Harvard ATS renderer + Liberation fonts + ES/EN headings & dates | Specs: S1, S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~320 lines | Commit: pending
 - [ ] **T3** — In-memory ATS PDF auditor (`src/ats/`) + unit & cross-check tests | Specs: S3 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~220 lines | Commit: pending
 - [ ] **T4** — CLI (`setup`, `build`, `check`, `skill`) + progressive `-h` / `--help` + integration tests | Specs: S4, S5 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~320 lines | Commit: pending

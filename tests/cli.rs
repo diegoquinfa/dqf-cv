@@ -160,6 +160,17 @@ fn root_and_each_subcommand_have_progressive_help() {
         assert!(long.contains(example), "{long}");
         assert!(long.lines().count() > short.lines().count());
     }
+    let mcp = dir.run(&["mcp", "--help"], 0);
+    for text in [
+        "JSON-RPC",
+        "stderr",
+        "get_schema",
+        "validate_cv",
+        "render_cv",
+    ] {
+        assert!(stdout(&mcp).contains(text));
+    }
+    assert!(!stdout(&mcp).contains("not yet available"));
     assert!(fs::read_dir(&dir.0).unwrap().next().is_none());
 }
 
@@ -388,14 +399,10 @@ fn check_reports_pass_fail_extracted_text_and_json() {
 }
 
 #[test]
-fn future_commands_have_inert_stubs_with_errors_on_stderr() {
+fn skill_stub_reports_errors_on_stderr() {
     let dir = TestDir::new();
-    for (args, name) in [
-        (&["mcp"][..], "mcp"),
-        (&["skill"][..], "skill"),
-        (&["skill", "--install", "skills", "--force"][..], "skill"),
-    ] {
-        assert!(stderr(&dir.run(args, 1)).contains(name));
+    for args in [&["skill"][..], &["skill", "--install", "skills", "--force"]] {
+        assert!(stderr(&dir.run(args, 1)).contains("skill"));
     }
     assert!(fs::read_dir(&dir.0).unwrap().next().is_none());
 }

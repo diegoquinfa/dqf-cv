@@ -21,7 +21,7 @@ Examples:
   dqf-cv build --input cv.master.yaml --lang es --out out/cv-es.pdf
   dqf-cv build --input cv.master.yaml --variant variants/example.yaml --lang en --out out/targeted.pdf
   dqf-cv check out/targeted.pdf --show-text
-  MCP client config (once the server is available):
+  MCP client config:
   {\"mcpServers\":{\"dqf-cv\":{\"command\":\"dqf-cv\",\"args\":[\"mcp\"]}}}
 
 Exit codes:
@@ -92,10 +92,18 @@ Exit codes:
 
 pub(super) const MCP: &str = guide!(
     "Workflow:
-  The MCP server is not yet available. Once implemented, configure your MCP
-  client to launch dqf-cv mcp over stdio. Use the binary's full path if it
-  is not on the client's PATH. Stdout is reserved for JSON-RPC.
-  Use setup, build, and check directly in the meantime.
+  Configure your MCP client to launch dqf-cv mcp over stdio. Use the binary's
+  full path if it is not on the client's PATH. Stdout carries only JSON-RPC;
+  process diagnostics go to stderr.
+
+  get_schema returns both CV schemas and ATS rules. validate_cv checks a
+  document without writing files. render_cv writes a PDF and returns its
+  path, page count, and ATS report. Check ats_report.passed before submitting.
+
+  Pass exactly one of master_path, cv (object), or cv_yaml (YAML string).
+  variant_path requires master_path. Inline overrides apply after any file
+  variant. For rendering, also pass lang (es or en), out_path, and optionally
+  max_pages. Relative paths are resolved from the server's working directory.
 
 Examples:
   dqf-cv mcp --help
@@ -103,8 +111,8 @@ Examples:
   {\"mcpServers\":{\"dqf-cv\":{\"command\":\"dqf-cv\",\"args\":[\"mcp\"]}}}
 
 Exit codes:
-  0  Help shown.
-  1  Server not yet available.
+  0  Server closed normally, or help shown.
+  1  Server startup or runtime error; individual tool errors use JSON-RPC.
   2  Invalid command-line arguments."
 );
 

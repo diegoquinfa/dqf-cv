@@ -48,7 +48,7 @@ enum Command {
         #[arg(long, help = "Print the audit as JSON")]
         json: bool,
     },
-    #[command(about = "Run the MCP stdio server (not yet available).", after_long_help = help::MCP)]
+    #[command(about = "Run the MCP stdio server.", after_long_help = help::MCP)]
     Mcp,
     #[command(about = "Print or install the agent skill (not yet available).", after_long_help = help::SKILL)]
     Skill {
@@ -141,13 +141,9 @@ fn execute(command: Command) -> Result<ExitCode, String> {
             print_report(&pdf, &report, json, show_text)?;
             Ok(audit_exit(report.passed))
         }
-        Command::Mcp => run_mcp(),
+        Command::Mcp => crate::mcp::serve_stdio().map(|()| ExitCode::SUCCESS),
         Command::Skill { install, force } => run_skill(install, force),
     }
-}
-
-fn run_mcp() -> Result<ExitCode, String> {
-    Err("mcp is not yet available".into())
 }
 
 fn run_skill(_install: Option<PathBuf>, _force: bool) -> Result<ExitCode, String> {

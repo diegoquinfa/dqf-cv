@@ -1,0 +1,91 @@
+# ODD Feature Document — `dqf-cv` (MVP)
+Objective: Build `dqf-cv`, a single zero-dependency Rust binary for ATS-strict Harvard CV generation (ES/EN) from bilingual YAML + variants, with CLI (`setup`, `build`, `check`, `mcp`, `skill`), MCP stdio server, in-memory ATS audit, and embedded LLM-first skill.
+Branch: `feat/dqf-cv-mvp` | Delivery: `ask-on-risk` | Forecast: ~1,660 authored lines (6 slices) | Test runner: `cargo test` | Execution: Orchestrator delegates all build tasks via `hc` to interactive `opencode` (`openai/gpt-6.2-sol`) subagents.
+
+## Specs
+
+### S1 — Zero-dependency single Rust binary with embedded Typst Harvard ATS template
+> User verbatim: "quiero crear un generador de cv para mi, que cumpla lo mejor que se pueda con filtros ATS automatizados, y sea bueno" / "Me gustaria que tuviera formato harvard, me gusta la idea de YAML + typst" / "Como podemos hacer para que ya venga con todas las dependencias? Que solo sea instalar una cosa, mis bots viven en un servidor, entonces, que sea solo instalar una cosa mi dqf-cv y listo" / "Me voy por rust"
+- Scope & acceptance criteria:
+  - Single standalone Rust binary (`dqf-cv`) embedding the Typst engine (`typst` / `typst-as-lib` + `typst-pdf`), Harvard single-column ATS-strict `.typ` template, and open-license ATS-safe fonts (`Liberation Serif` default, optional `Liberation Sans` [Assumption]) via compile-time embedding.
+  - Strictly single-column layout, US Letter (`8.5in x 11in`), contact details in body (never in PDF header/footer), clickable links, dates right-aligned with linear reading flow (`h(1fr)`), optional sections (`projects`, `certifications`) omitted cleanly when absent.
+  - Zero external runtime dependencies (no `typst` CLI, no `pdftotext`, no system fonts required at runtime).
+- Checks: `cargo test` unit/integration tests + `cargo build --release` producing a self-contained binary.
+
+### S2 — Bilingual YAML master (`es`/`en`) + optional variants + JSON Schema
+> User verbatim: "Me gustaria que soporte exportar o crear en varios idiomas, ES y EN" / "el primero" (single bilingual `cv.master.yaml` with `{ es, en }`) / "que haya opcion de pasarle rutas de otras variantes o todo el contexto por mcp y asi"
+- Scope & acceptance criteria:
+  - Strict Rust domain schema (`serde`, `serde_yml`, `schemars`) covering all sections present in `examples/cv_diego_quintana*.pdf` (name, headline, location, email, phone, links, summary, experience with company/role/start/end/location/work_mode/bullets/id/tags, categorized technical skills, education, languages) plus optional `projects` and `certifications`.
+  - `LocalizedText` supports `{ es, en }` bilingual objects in `cv.master.yaml` AND plain strings for monolingual inline overrides/payloads.
+  - Variant overlay (`CvVariant`) supports filtering entries by `id`/`tags` and overriding headline, summary, skills, or experience bullets without ever mutating `cv.master.yaml`.
+  - Localized section headings and date formatting (`Nov 2025 – Present` vs `Nov. 2025 – Actualidad`).
+- Checks: `cargo test` covering valid/invalid YAML, bilingual resolution (`es`/`en`), plain-string fallback, variant merging, and JSON Schema export.
+
+### S3 — In-memory ATS PDF audit (`check`)
+> User verbatim: "que cumpla lo mejor que se pueda con filtros ATS automatizados"
+- Scope & acceptance criteria:
+  - In-memory PDF inspection in Rust (e.g., `lopdf` / `pdf-extract`) with zero external binaries required at runtime.
+  - Reports: extracted text character count, linear section-order validation, contact presence in extracted text, page count vs configurable `max_pages` (default `1`), broken/empty text detection, and actionable ATS warnings/errors.
+- Checks: `cargo test` asserting pass on valid 1-page Harvard PDF, warnings/failure on overflow (>1 page) or empty/corrupted text, plus dev-time cross-check against `pdftotext` on Diego's CV fixture.
+
+### S4 — `dqf-cv setup` starter scaffold and generic PDFs
+> User verbatim: "crear un tool tipo dqf-cv setup y cree la base del maestro, y ese genere los basicos, genericos, y ahi el agente edita y coloca la informacion"
+- Scope & acceptance criteria:
+  - `dqf-cv setup [dir]` creates a well-commented bilingual `cv.master.yaml` with valid generic placeholder data, a sample variant (`variants/example.yaml`), and renders generic starter PDFs (`out/cv-es.pdf`, `out/cv-en.pdf`).
+  - Refuses to overwrite existing files unless `--force` is passed.
+- Checks: Integration test in `mktemp -d` verifying created files, non-zero exit without `--force` on existing files, exit `0` on clean run, and valid generated ES/EN PDFs.
+
+### S5 — Complete CLI with progressive `-h` and `--help`
+> User verbatim: "hay que diseniar un buen -h ==help que explique todo"
+- Scope & acceptance criteria:
+  - `clap` CLI exposing `setup`, `build`, `check`, `mcp`, and `skill`.
+  - `-h` prints compact, scannable usage and key flags; `--help` (root and every subcommand) prints complete workflow guidance, copyable examples (master, variant, language, MCP config), exit codes, and ATS best-practice notes.
+- Checks: Integration tests verifying `-h`, `--help`, subcommand `--help`, invalid args exit codes, and `build`/`check`/`skill` behavior.
+
+### S6 — MCP `stdio` server (`dqf-cv mcp`)
+> User verbatim: "una CLI + MCP I/O" / "que haya opcion de pasarle rutas de otras variantes o todo el contexto por mcp y asi"
+- Scope & acceptance criteria:
+  - Official Rust MCP SDK (`rmcp`) over `stdio` transport; `stdout` strictly reserved for JSON-RPC frames, all logs routed to `stderr`.
+  - Tools:
+    - `get_schema`: returns JSON Schema for `CvDocument` / `CvVariant` plus concise ATS rules.
+    - `validate_cv`: validates YAML by file path(s) or inline payload and returns structured validation errors or OK summary.
+    - `render_cv`: accepts (a) `master_path` (+ optional `variant_path` and/or inline `overrides`), OR (b) full inline `cv` payload, plus `lang` (`es`|`en`), `out_path`, and optional `max_pages`; compiles PDF, runs in-memory ATS audit, and returns `{ pdf_path, pages, ats_report }` without mutating `cv.master.yaml`.
+- Checks: Integration test spawning `dqf-cv mcp` over stdio pipes and exercising JSON-RPC `initialize`, `tools/list`, `get_schema`, `validate_cv`, and `render_cv` (both file-path and inline-payload modes).
+
+### S7 — LLM-first Skill (`skills/dqf-cv/`) embedded in binary
+> User verbatim: "incluso diseniar un skill que explique como se usa a mas profundidad si hace falta"
+- Scope & acceptance criteria:
+  - `skills/dqf-cv/SKILL.md` following LLM-first skill rules: valid YAML frontmatter (`name`, single-line quoted `description` <=160 chars starting with `Trigger:`, `license`, `metadata.author`, `metadata.version`), concise body (180–450 tokens), sections in order (Activation Contract, Hard Rules, Decision Gates, Execution Steps, Output Contract, References).
+  - Supporting files in `skills/dqf-cv/assets/` (example bilingual master YAML, variant YAML, schema) and `skills/dqf-cv/references/` (Harvard ATS guide & MCP workflow).
+  - Embedded in the binary and exposed via `dqf-cv skill` (print to stdout or `--install <dir>`).
+- Checks: Structural verification of frontmatter/token budget + CLI test verifying `dqf-cv skill` print and `--install`.
+
+### S8 — Orchestrator-only delegation via `hc` + `opencode` (`openai/gpt-6.2-sol`) & `AGENTS.md`
+> User verbatim: "Implementa utilizando hc --skill, utiliza sub agentes de opencode usando gpt 6.2 sol, tu eres un agente orquestador, solo unicamente, orquestaras y delegaras toda las tareas de construir a delgar, escribe un AGENTS.md con esas instrucciones y explicacion de hc --skill cuando descubras que es"
+- Scope & acceptance criteria:
+  - `AGENTS.md` documents the orchestrator-only model, `hc` (`herdr-core`) delegation workflow, and `dqf-cv` architecture invariants.
+  - All build/implementation tasks T1–T6 are delegated through `hc` to interactive `opencode mini --model openai/gpt-6.2-sol` subagents.
+- Checks: `AGENTS.md` verified; every build task T1–T6 executed by `hc` `opencode` subagent and verified by orchestrator before committing.
+
+## Tasks
+
+- [ ] **T1** — Rust workspace scaffold + bilingual YAML domain model, variant merger, and `schemars` JSON Schema | Specs: S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (Cargo dependencies & initial build)` | Est: ~300 lines | Commit: pending
+- [ ] **T2** — Embedded Typst Harvard ATS renderer + Liberation fonts + ES/EN headings & dates | Specs: S1, S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~320 lines | Commit: pending
+- [ ] **T3** — In-memory ATS PDF auditor (`src/ats/`) + unit & cross-check tests | Specs: S3 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~220 lines | Commit: pending
+- [ ] **T4** — CLI (`setup`, `build`, `check`, `skill`) + progressive `-h` / `--help` + integration tests | Specs: S4, S5 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~320 lines | Commit: pending
+- [ ] **T5** — MCP `stdio` server (`dqf-cv mcp`: `get_schema`, `validate_cv`, `render_cv`) + stdio JSON-RPC tests | Specs: S6 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~280 lines | Commit: pending
+- [ ] **T6** — LLM-first skill (`skills/dqf-cv/`) embedded via `dqf-cv skill` + E2E test with Diego's CV data + `--release` binary check | Specs: S1, S2, S3, S7 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (release binary & embedded assets)` | Est: ~220 lines | Commit: pending
+
+## Log
+
+- **L1 (2026-11-27):** User original request: "compae, pilla, quiero crear un generador de cv para mi, que cumpla lo mejor que se pueda con filtros ATS automatizados, y sea bueno. antes de iniciar cualquier desarrollo, quiero que me ayudes a elegir las mejores herramientas para esto"
+- **L2 (2026-11-27):** Architecture decisions locked with user:
+  - "Me gustaria que tuviera formato harvard, me gusta la idea de YAML + typst."
+  - "Me gustaria que soporte exportar o crear en varios idiomas, ES y EN"
+  - "Como podemos hacer para que ya venga con todas las dependencias? Que solo sea instalar una cosa, mis bots viven en un servidor, entonces, que sea solo instalar una cosa mi dqf-cv y listo" -> "Me voy por rust"
+  - "que opinas de crear un tool tipo dqf-cv setup y cree la base del maestro, y ese genere los basicos, genericos, y ahi el agente edita y coloca la informacion y que haya opcion de pasarle rutas de otras variantes o todo el contexto por mcp y asi"
+  - Bilingual model chosen: "el primero" (single bilingual `cv.master.yaml` with `{ es, en }`).
+  - "hay que diseniar un buen -h ==help que explique todo, incluso diseniar un skill que explique como se usa a mas profundidad si hace falta"
+- **L3 (2026-11-27):** User provided real CVs in `examples/` (`cv_diego_quintana.pdf`, `cv_diego_quintana_en.pdf`; both 1-page US Letter) and requested ODD plan: "Vale, cree una carpeta @[examples] con un CV mio (ingles y espaniol) con informacion mia, para que tengas para probar haz el plan usando odd"
+- **L4 (2026-11-27):** User authorized implementation with strict orchestration constraint: "Implementa utilizando hc --skill, utiliza sub agentes de opencode usando gpt 6.2 sol, tu eres un agente orquestador, solo unicamente, orquestaras y delegaras toda las tareas de construir a delgar, escribe un AGENTS.md con esas instrucciones y explicacion de hc --skill cuando descubras que es"
+- **L5 (2026-11-27):** Discovered `hc` = `herdr-core` (current terminal `HC_TERMINAL_ID=t23`), verified `opencode mini --model openai/gpt-6.2-sol` and OpenAI auth available, verified `rustc 1.99.1`, `pdftotext 26.10.0`, and open-license Liberation fonts in `/usr/share/fonts/liberation/`. Created `AGENTS.md`, `.gitignore`, and `odd/tasks/dqf-cv.md`. Ready to initialize git branch `feat/dqf-cv-mvp` and launch T1 via `hc`.

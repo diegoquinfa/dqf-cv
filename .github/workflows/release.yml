@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: sh tests/install.sh
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install musl toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup toolchain install stable --profile minimal
+          rustup target add "$TARGET"
+      - name: Compile and package
+        shell: bash
+        run: |
+          target_env=${TARGET//-/_}
+          # Typst's psm dependency uses cc to assemble the native stack switch.
+          export "CC_$target_env=musl-gcc" "CARGO_TARGET_${target_env^^}_LINKER=musl-gcc"
+          cargo build --release --locked --target "$TARGET"
+
+          tag="v0.0.0-dev.$GITHUB_RUN_ID"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag=$GITHUB_REF_NAME; fi
+          [[ "$tag" =~ ^v[a-zA-Z0-9._-]*$ ]] || { echo "Unsupported release tag"; exit 1; }
+          asset="dqf-cv-$tag-$TARGET.tar.gz"
+
+          mkdir -p dist
+          cd "target/$TARGET/release"
+          PATH='' ./dqf-cv --version
+          elf_headers=$(readelf -l -d ./dqf-cv)
+          if grep -Eq '^[[:space:]]*INTERP[[:space:]]|\(NEEDED\)' <<< "$elf_headers"; then
+            echo "Expected a statically linked binary for $TARGET" >&2
+            exit 1
+          fi
+          tar -czf "../../../dist/$asset" dqf-cv
+          cd ../../../dist
+          sha256sum "$asset" > "$asset.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-musl-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-musl-*
+          merge-multiple: true
+          path: dist
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          cat -- *.tar.gz.sha256 > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            -- "$GITHUB_REF_NAME" *.tar.gz SHA256SUMS.txt ../install.sh

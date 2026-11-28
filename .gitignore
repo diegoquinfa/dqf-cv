@@ -1,6 +1,7 @@
 /target/
 /out/
 /examples/
+/.atl/
 *.swp
 *.swo
 .DS_Store

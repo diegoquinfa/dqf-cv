@@ -1,0 +1,47 @@
+name: Alex Example
+headline: { es: Ingeniera de software, en: Software Engineer }
+location: Example City
+email: alex@example.com
+phone: "+1 202-555-0142"
+links:
+  - { label: Portfolio, url: "https://example.com/work" }
+summary: { es: Construyo herramientas, en: I build tools }
+experience:
+  - id: current
+    tags: [backend, tooling]
+    company: Example Labs
+    role: { es: Ingeniera, en: Engineer }
+    location: Example City
+    work_mode: { es: Remoto, en: Remote }
+    start: { year: 2025, month: 11 }
+    bullets:
+      - { es: Escribí una biblioteca, en: Wrote a library }
+  - id: previous
+    tags: [backend]
+    company: Example Works
+    start: { year: 2024, month: 2 }
+    end: { year: 2025, month: 10 }
+  - role: Volunteer
+skills:
+  - id: tooling
+    category: Developer tooling
+    items: [Rust]
+  - id: databases
+    category: { es: Bases de datos e infraestructura, en: Databases and infrastructure }
+    items: [PostgreSQL]
+  - category: Spoken presentations
+    items: [Conference talks]
+education:
+  - institution: Example University
+    degree: { es: Informática, en: Computer Science }
+    end: { year: 2023, month: 6 }
+languages:
+  - { name: English, level: Fluent }
+projects:
+  - name: Example Index
+    description: An offline index
+    url: "https://example.com/index"
+certifications:
+  - name: Example Certificate
+    issuer: Example Academy
+    date: { year: 2024, month: 8 }

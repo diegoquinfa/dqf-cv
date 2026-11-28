@@ -1,0 +1,41 @@
+# Fictional profile. Use both languages for translated fields, or a shared string.
+name: Avery Example
+headline:
+  es: Analista de datos
+  en: Data Analyst
+location:
+  es: Ciudad de Ejemplo
+  en: Example City
+email: avery@example.com
+phone: "+1 202-555-0142"
+links:
+  - label: { es: Portafolio, en: Portfolio }
+    url: https://example.com/portfolio
+summary:
+  es: Analizo datos y automatizo informes para equipos de operaciones.
+  en: I analyze data and automate reports for operations teams.
+
+experience:
+  - id: reporting-analyst
+    tags: [analytics, reporting]
+    company: Example Analytics
+    role: { es: Analista de informes, en: Reporting Analyst }
+    start: { year: 2024, month: 3 }
+    bullets:
+      - es: Automaticé informes semanales con SQL.
+        en: Automated weekly reports with SQL.
+
+skills:
+  - id: analysis
+    category: { es: Análisis, en: Analysis }
+    items: [SQL, Python]
+education:
+  - institution: Example University
+    degree: { es: Licenciatura en Estadística, en: Bachelor's in Statistics }
+    end: { year: 2023, month: 6 }
+languages:
+  - name: { es: Inglés, en: English }
+    level: { es: Avanzado, en: Advanced }
+settings:
+  max_pages: 1
+  font: serif

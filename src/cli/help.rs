@@ -118,18 +118,18 @@ Exit codes:
 
 pub(super) const SKILL: &str = guide!(
     "Workflow:
-  The embedded agent skill is not yet available. Once implemented, run skill
-  to print its instructions or use --install DIR to write the skill files.
-  Use --force with --install only when you intend to replace existing files.
-  Use setup, build, and check directly in the meantime.
+  Print the embedded SKILL.md to stdout, or use --install DIR to write
+  DIR/dqf-cv with SKILL.md, example YAML assets, and the reference guide.
+  The install checks all targets before writing. Use --force with --install
+  only when you intend to replace existing bundled files.
 
 Examples:
   dqf-cv skill --help
   dqf-cv skill
-  dqf-cv skill --install ./skills/dqf-cv
+  dqf-cv skill --install ./skills
 
 Exit codes:
-  0  Help shown.
-  1  Skill not yet available.
+  0  Skill printed or installed, or help shown.
+  1  File conflict or command error.
   2  Invalid command-line arguments."
 );

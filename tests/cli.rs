@@ -399,10 +399,8 @@ fn check_reports_pass_fail_extracted_text_and_json() {
 }
 
 #[test]
-fn skill_stub_reports_errors_on_stderr() {
+fn skill_force_requires_install() {
     let dir = TestDir::new();
-    for args in [&["skill"][..], &["skill", "--install", "skills", "--force"]] {
-        assert!(stderr(&dir.run(args, 1)).contains("skill"));
-    }
+    assert!(stderr(&dir.run(&["skill", "--force"], 2)).contains("--install"));
     assert!(fs::read_dir(&dir.0).unwrap().next().is_none());
 }

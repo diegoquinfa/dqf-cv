@@ -2,6 +2,7 @@
 
 mod help;
 mod setup;
+mod skill;
 
 use std::fs;
 use std::io::{self, Write};
@@ -50,7 +51,7 @@ enum Command {
     },
     #[command(about = "Run the MCP stdio server.", after_long_help = help::MCP)]
     Mcp,
-    #[command(about = "Print or install the agent skill (not yet available).", after_long_help = help::SKILL)]
+    #[command(about = "Print or install the agent skill.", after_long_help = help::SKILL)]
     Skill {
         #[arg(long, value_name = "DIR", help = "Install the skill into a directory")]
         install: Option<PathBuf>,
@@ -146,8 +147,17 @@ fn execute(command: Command) -> Result<ExitCode, String> {
     }
 }
 
-fn run_skill(_install: Option<PathBuf>, _force: bool) -> Result<ExitCode, String> {
-    Err("skill is not yet available".into())
+fn run_skill(install: Option<PathBuf>, force: bool) -> Result<ExitCode, String> {
+    let mut out = io::stdout().lock();
+    if let Some(dir) = install {
+        let root = dir.join("dqf-cv");
+        skill::install(&root, force)?;
+        writeln!(out, "Installed {}", root.display()).map_err(output_error)?;
+    } else {
+        out.write_all(skill::MARKDOWN.as_bytes())
+            .map_err(output_error)?;
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn build(args: BuildArgs) -> Result<ExitCode, String> {

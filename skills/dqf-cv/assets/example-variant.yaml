@@ -1,0 +1,11 @@
+# Apply to the fictional cv.master.yaml without editing it.
+filter:
+  ids: [reporting-analyst]
+  tags: [reporting]
+headline:
+  es: Analista de informes operativos
+  en: Operations Reporting Analyst
+experience_bullets:
+  reporting-analyst:
+    - es: Automaticé informes semanales de operaciones con SQL.
+      en: Automated weekly operations reports with SQL.

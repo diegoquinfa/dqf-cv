@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::domain::{CvDocument, Language, Section};
+use crate::domain::{CoverLetter, CvDocument, Language, Section};
 
 /// A PDF could not be loaded for auditing. ATS findings are returned in [`AtsReport`].
 #[derive(Clone, Debug, Deserialize, Error, Eq, JsonSchema, PartialEq, Serialize)]
@@ -126,8 +126,110 @@ pub fn audit_rendered_cv(
                 .iter()
                 .filter_map(|entry| entry.url.as_deref()),
         );
+    check_links(&mut report, expected_links);
+    Ok(report)
+}
+
+/// Audit a cover letter against its page limit, narrative, and supplied contact details.
+pub fn audit_rendered_letter(
+    bytes: &[u8],
+    doc: &CoverLetter,
+    language: Language,
+    max_pages: u32,
+) -> Result<AtsReport, AtsError> {
+    let mut report = inspect_pdf(bytes, max_pages)?;
+    let name = doc.name.resolve(language);
+    let date = doc
+        .date
+        .as_ref()
+        .map(|date| ("date", date.resolve(language)));
+    let recipient = doc
+        .recipient
+        .as_ref()
+        .map(|recipient| ("recipient", recipient.resolve(language)));
+    let sections = [("sender name", name)]
+        .into_iter()
+        .chain(date)
+        .chain(recipient)
+        .chain([
+            ("subject", doc.subject.resolve(language)),
+            ("salutation", doc.salutation.resolve(language)),
+        ])
+        .map(|(label, value)| (label.to_owned(), value))
+        .chain(doc.paragraphs.iter().enumerate().map(|(index, paragraph)| {
+            (
+                format!("paragraph {}", index + 1),
+                paragraph.resolve(language),
+            )
+        }))
+        .chain([
+            ("closing".to_owned(), doc.closing.resolve(language)),
+            ("signature".to_owned(), name),
+        ]);
+    check_letter_order(&mut report, sections);
+
+    let contact = [
+        (
+            "location",
+            doc.location
+                .as_ref()
+                .map(|location| location.resolve(language)),
+        ),
+        ("email", doc.email.as_deref()),
+        ("phone", doc.phone.as_deref()),
+    ];
+    let link_labels = doc
+        .links
+        .iter()
+        .map(|link| ("link label", link.label.resolve(language)));
+    check_contact(
+        &mut report,
+        contact
+            .into_iter()
+            .filter_map(|(label, value)| value.map(|value| (label, value)))
+            .chain(link_labels),
+    );
+
+    let mailto = doc.email.as_ref().map(|email| format!("mailto:{email}"));
+    check_links(
+        &mut report,
+        mailto
+            .as_deref()
+            .into_iter()
+            .chain(doc.links.iter().map(|link| link.url.as_str())),
+    );
+    Ok(report)
+}
+
+fn check_letter_order<'a>(
+    report: &mut AtsReport,
+    sections: impl IntoIterator<Item = (String, &'a str)>,
+) {
+    let text = format!(" {} ", normalize_whitespace(&report.extracted_text));
+    let mut cursor = 0;
+    for (label, value) in sections {
+        let value = normalize_whitespace(value);
+        let expected = format!(" {value} ");
+        if let Some(position) = text[cursor..].find(&expected) {
+            // Keep the trailing separator available for the next item.
+            cursor += position + expected.len() - 1;
+        } else if text.contains(&expected) {
+            report.error(
+                "READING_ORDER_BROKEN",
+                format!("Expected the letter's {label} after the preceding content."),
+            );
+        } else {
+            report.error(
+                "MISSING_LETTER_TEXT",
+                format!("Expected the letter's {label} in the extracted text."),
+            );
+        }
+    }
+}
+
+fn check_links<'a>(report: &mut AtsReport, expected_links: impl IntoIterator<Item = &'a str>) {
     let mut seen = HashSet::new();
-    for uri in expected_links.filter(|uri| seen.insert(*uri)) {
+    for uri in expected_links.into_iter().filter(|uri| seen.insert(*uri)) {
         if !report.links.iter().any(|link| link == uri) {
             report.issue(
                 "MISSING_LINK",
@@ -136,7 +238,6 @@ pub fn audit_rendered_cv(
             );
         }
     }
-    Ok(report)
 }
 
 fn inspect_pdf(bytes: &[u8], max_pages: u32) -> Result<AtsReport, AtsError> {
@@ -270,4 +371,65 @@ fn extract_links(pdf: &Document, pages: impl IntoIterator<Item = ObjectId>) -> V
         .filter(|uri| !uri.is_empty() && seen.insert(*uri))
         .map(str::to_owned)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn letter_text(text: &str) -> AtsReport {
+        AtsReport {
+            passed: true,
+            page_count: 1,
+            max_pages: 1,
+            character_count: text.chars().count(),
+            extracted_text: text.to_owned(),
+            links: Vec::new(),
+            issues: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn letter_order_accepts_wrapped_repeated_passages_in_their_own_positions() {
+        let mut report = letter_text(
+            "Alex Example\nApplication\nFirst\npassage.\nFirst passage.\nRegards,\nAlex Example",
+        );
+        check_letter_order(
+            &mut report,
+            [
+                ("sender", "Alex Example"),
+                ("subject", "Application"),
+                ("paragraph 1", "First passage."),
+                ("paragraph 2", "First passage."),
+                ("closing", "Regards,"),
+                ("signature", "Alex Example"),
+            ]
+            .map(|(label, value)| (label.to_owned(), value)),
+        );
+        assert!(report.passed, "{:?}", report.issues);
+    }
+
+    #[test]
+    fn letter_order_detects_moved_text_and_a_missing_second_name() {
+        let mut report = letter_text("Alex Example\nSecond passage.\nFirst passage.\nRegards,");
+        check_letter_order(
+            &mut report,
+            [
+                ("sender", "Alex Example"),
+                ("paragraph 1", "First passage."),
+                ("paragraph 2", "Second passage."),
+                ("closing", "Regards,"),
+                ("signature", "Alex Example"),
+            ]
+            .map(|(label, value)| (label.to_owned(), value)),
+        );
+        assert!(!report.passed);
+        assert_eq!(report.issues.len(), 2);
+        assert!(
+            report
+                .issues
+                .iter()
+                .all(|issue| issue.code == "READING_ORDER_BROKEN")
+        );
+    }
 }

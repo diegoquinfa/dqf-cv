@@ -1,0 +1,37 @@
+# Replace the sample text before submitting. Text can use an {es, en} mapping
+# or a plain string when the same value should appear in both languages.
+name: Example Candidate
+
+# Optional contact information. Use readable URLs as link labels.
+location:
+  es: Ciudad de ejemplo
+  en: Example City
+email: candidate@example.com
+links:
+  - label: example.com/portfolio
+    url: https://example.com/portfolio
+
+# Optional date and recipient.
+date:
+  es: 15 de enero de 2026
+  en: January 15, 2026
+recipient:
+  es: Equipo de contratación
+  en: Hiring team
+
+subject:
+  es: Postulación al puesto de desarrollo de software
+  en: Application for the software developer role
+salutation:
+  es: "Estimado equipo de contratación:"
+  en: Dear hiring team,
+paragraphs:
+  - es: Me postulo al puesto de desarrollo de software. Me interesa contribuir a productos web que ayuden a los usuarios a completar sus tareas con facilidad.
+    en: I am applying for the software developer role. I would like to help build web products that make it easier for users to complete their work.
+  - es: En un proyecto reciente, trabajé con el equipo para simplificar un formulario y documenté el proceso para facilitar su mantenimiento.
+    en: In a recent project, I worked with the team to simplify a form and documented the process so it would be easier to maintain.
+  - es: Gracias por considerar mi postulación. Agradecería la oportunidad de conversar sobre cómo puedo contribuir al equipo.
+    en: Thank you for considering my application. I would welcome the opportunity to discuss how I could contribute to the team.
+closing:
+  es: Atentamente,
+  en: Sincerely,

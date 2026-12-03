@@ -4,8 +4,9 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::{Deserialize, Serialize};
 
 use super::validation::{
-    invalid, nonblank, validate_dates, validate_max_pages, validate_optional_text, validate_skills,
-    validate_strings, validate_texts, validate_web_link,
+    invalid, nonblank, validate_dates, validate_email, validate_links, validate_max_pages,
+    validate_optional_text, validate_phone, validate_skills, validate_strings, validate_texts,
+    validate_web_link,
 };
 use super::{Date, DomainError, LocalizedText};
 
@@ -149,34 +150,9 @@ impl CvDocument {
         self.location.validate("location")?;
         self.summary.validate("summary")?;
 
-        let valid_email = self.email.split_once('@').is_some_and(|(local, host)| {
-            !local.is_empty() && !host.is_empty() && !host.contains('@')
-        });
-        if !valid_email
-            || self
-                .email
-                .contains(|c: char| c.is_whitespace() || c.is_control())
-        {
-            return Err(invalid(
-                "email",
-                "must contain one @ with text on both sides and no whitespace",
-            ));
-        }
-        if !self.phone.bytes().any(|c| c.is_ascii_digit())
-            || !self
-                .phone
-                .bytes()
-                .all(|c| c.is_ascii_digit() || b"+-(). xX#".contains(&c))
-        {
-            return Err(invalid(
-                "phone",
-                "must contain digits and only phone punctuation or spaces",
-            ));
-        }
-        for (index, link) in self.links.iter().enumerate() {
-            link.label.validate(&format!("links[{index}].label"))?;
-            validate_web_link(&link.url, &format!("links[{index}].url"))?;
-        }
+        validate_email(&self.email)?;
+        validate_phone(&self.phone)?;
+        validate_links(&self.links)?;
 
         let mut ids = HashSet::new();
         for (index, experience) in self.experience.iter().enumerate() {

@@ -1,6 +1,7 @@
-//! Command-line entry points for the bilingual CV workflow.
+//! Command-line entry points for bilingual CVs and cover letters.
 
 mod help;
+mod letter;
 mod setup;
 mod skill;
 
@@ -19,7 +20,7 @@ use crate::render::render_pdf;
 #[command(
     name = "dqf-cv",
     version,
-    about = "Build and audit bilingual Harvard-style CVs.",
+    about = "Build and audit bilingual Harvard-style CVs and cover letters.",
     after_long_help = help::ROOT
 )]
 struct Cli {
@@ -38,6 +39,11 @@ enum Command {
     },
     #[command(about = "Render and audit a CV from YAML.", after_long_help = help::BUILD)]
     Build(BuildArgs),
+    #[command(about = "Create or build a cover letter.", after_long_help = help::LETTER)]
+    Letter {
+        #[command(subcommand)]
+        command: letter::LetterCommand,
+    },
     #[command(about = "Audit an existing PDF.", after_long_help = help::CHECK)]
     Check {
         #[arg(value_name = "PDF")]
@@ -132,6 +138,7 @@ fn execute(command: Command) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Build(args) => build(args),
+        Command::Letter { command } => letter::execute(command),
         Command::Check {
             pdf,
             max_pages,
@@ -173,7 +180,10 @@ fn build(args: BuildArgs) -> Result<ExitCode, String> {
         doc.settings.max_pages = max_pages;
     }
 
-    protect_inputs(&args)?;
+    protect_inputs(
+        &args.out,
+        std::iter::once(args.input.as_path()).chain(args.variant.as_deref()),
+    )?;
     let language = args.lang.into();
     let pdf = render_pdf(&doc, language).map_err(|error| error.to_string())?;
     create_parent(&args.out)?;
@@ -185,19 +195,22 @@ fn build(args: BuildArgs) -> Result<ExitCode, String> {
     Ok(audit_exit(report.passed || args.allow_ats_errors))
 }
 
-fn protect_inputs(args: &BuildArgs) -> Result<(), String> {
-    match fs::metadata(&args.out) {
+fn protect_inputs<'a>(
+    out: &Path,
+    inputs: impl IntoIterator<Item = &'a Path>,
+) -> Result<(), String> {
+    match fs::metadata(out) {
         Ok(metadata) if !metadata.is_file() => {
-            return Err(at_path(&args.out, "output must be a regular file"));
+            return Err(at_path(out, "output must be a regular file"));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(at_path(&args.out, error)),
+        Err(error) => return Err(at_path(out, error)),
     }
     // Compare file identity, not just paths: symlinks and hard links can alias inputs.
-    for input in std::iter::once(&args.input).chain(&args.variant) {
-        if same_file::is_same_file(input, &args.out).map_err(|error| at_path(&args.out, error))? {
-            return Err(at_path(&args.out, "output must not overwrite a YAML input"));
+    for input in inputs {
+        if same_file::is_same_file(input, out).map_err(|error| at_path(out, error))? {
+            return Err(at_path(out, "output must not overwrite a YAML input"));
         }
     }
     Ok(())

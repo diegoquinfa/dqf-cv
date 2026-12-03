@@ -103,7 +103,7 @@ fn root_and_each_subcommand_have_progressive_help() {
     let commands: &[(&[&str], &[&str], &str)] = &[
         (
             &[],
-            &["setup", "build", "check", "mcp", "skill"],
+            &["setup", "build", "check", "mcp", "skill", "letter"],
             "mcpServers",
         ),
         (&["setup"], &["[DIR]", "--force"], "dqf-cv setup"),
@@ -406,4 +406,181 @@ fn skill_force_requires_install() {
     let dir = TestDir::new();
     assert!(stderr(&dir.run(&["skill", "--force"], 2)).contains("--install"));
     assert!(fs::read_dir(&dir.0).unwrap().next().is_none());
+}
+
+const LETTER_FIXTURE: &str = include_str!("fixtures/synthetic-letter.yaml");
+
+fn build_letter(
+    dir: &TestDir,
+    input: &str,
+    lang: &str,
+    pdf: &str,
+    options: &[&str],
+    code: i32,
+) -> Output {
+    let mut args = vec![
+        "letter", "build", "--input", input, "--lang", lang, "--out", pdf,
+    ];
+    args.extend_from_slice(options);
+    dir.run(&args, code)
+}
+
+#[test]
+fn letter_init_creates_a_buildable_starter_and_preserves_edits() {
+    let dir = TestDir::new();
+    dir.run(&["letter", "init"], 0);
+    assert!(dir.0.join("letter.yaml").is_file());
+    build_letter(&dir, "letter.yaml", "en", "out/starter.pdf", &[], 0);
+    assert!(dir.read("out/starter.pdf").starts_with(b"%PDF"));
+
+    dir.run(&["letter", "init", "custom.yaml"], 0);
+    assert!(dir.0.join("custom.yaml").is_file());
+    dir.write("custom.yaml", LETTER_FIXTURE);
+    dir.run(&["letter", "init", "custom.yaml"], 1);
+    assert_eq!(dir.read("custom.yaml"), LETTER_FIXTURE.as_bytes());
+}
+
+#[test]
+fn letter_build_preserves_complete_selectable_text_in_both_languages() {
+    use dqf_cv::ats::audit_pdf_bytes;
+
+    let dir = TestDir::new();
+    dir.write("letter.yaml", LETTER_FIXTURE);
+
+    for (lang, date, recipient, subject, salutation, first, second, closing, untranslated) in [
+        (
+            "en",
+            "December 3, 2026",
+            "Talent Acquisition Main Office",
+            "Engineering application",
+            "Dear hiring team,",
+            "I designed a search application for a library. The application keeps a search history and lets readers browse the catalog on a slow connection.",
+            "I also documented the process and taught the team how to maintain the application.",
+            "Sincerely,",
+            "Postulación a ingeniería",
+        ),
+        (
+            "es",
+            "3 de diciembre de 2026",
+            "Selección de personal Oficina Central",
+            "Postulación a ingeniería",
+            "Estimado equipo de selección:",
+            "Diseñé una aplicación de búsqueda para una biblioteca. La solución permite consultar el catálogo con conexión limitada y conserva el historial de búsqueda.",
+            "También documenté el proceso y enseñé a mantener la aplicación.",
+            "Atentamente,",
+            "Engineering application",
+        ),
+    ] {
+        let pdf_path = format!("out/letter-{lang}.pdf");
+        let output = build_letter(&dir, "letter.yaml", lang, &pdf_path, &["--json"], 0);
+        let reported = report(&output);
+        let pdf = dir.read(&pdf_path);
+        let extracted = audit_pdf_bytes(&pdf, 1, &[], &[]).unwrap();
+
+        assert!(reported.passed, "{:?}", reported.issues);
+        assert_eq!(reported.page_count, 1);
+        assert_eq!(reported.max_pages, 1);
+        assert_eq!(reported.extracted_text, extracted.extracted_text);
+        let text = extracted
+            .extracted_text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut remaining = text.as_str();
+        for expected in [
+            "Alex Ejemplo",
+            date,
+            recipient,
+            subject,
+            salutation,
+            first,
+            second,
+            "Example Labs",
+            closing,
+            "Alex Ejemplo",
+        ] {
+            let (_, rest) = remaining
+                .split_once(expected)
+                .unwrap_or_else(|| panic!("Missing {expected:?} in reading order: {text}"));
+            remaining = rest;
+        }
+        assert!(!text.contains(untranslated), "{text}");
+        for contact in ["Ciudad Ejemplo", "alex@example.com", "+1 202-555-0142"] {
+            assert!(text.contains(contact), "Missing {contact:?}: {text}");
+        }
+        for url in ["mailto:alex@example.com", "https://example.com/work"] {
+            assert!(extracted.links.iter().any(|link| link == url), "{url}");
+        }
+    }
+
+    assert_eq!(dir.read("letter.yaml"), LETTER_FIXTURE.as_bytes());
+}
+
+#[test]
+fn letter_build_audits_page_count_before_replacing_the_output() {
+    let dir = TestDir::new();
+    let paragraphs = (1..=72)
+        .map(|index| format!("  - Synthetic paragraph number {index}.\n"))
+        .collect::<String>();
+    let letter = format!(
+        "name: Alex Example\nsubject: Example application\nsalutation: Dear team\nclosing: Sincerely\nparagraphs:\n{paragraphs}"
+    );
+    dir.write("letter.yaml", &letter);
+    dir.write("letter.pdf", "previous file");
+
+    let strict = build_letter(&dir, "letter.yaml", "en", "letter.pdf", &["--json"], 1);
+    let strict = report(&strict);
+    assert!(!strict.passed);
+    assert_eq!(strict.max_pages, 1);
+    assert!(
+        strict
+            .issues
+            .iter()
+            .any(|issue| issue.code == "PAGE_LIMIT_EXCEEDED")
+    );
+    assert_eq!(dir.read("letter.pdf"), b"previous file");
+
+    let output = build_letter(
+        &dir,
+        "letter.yaml",
+        "en",
+        "letter.pdf",
+        &["--max-pages", "10", "--json"],
+        0,
+    );
+    let audit = report(&output);
+    assert!(audit.passed, "{:?}", audit.issues);
+    assert!((2..=10).contains(&audit.page_count));
+    assert_eq!(strict.page_count, audit.page_count);
+    assert_eq!(audit.max_pages, 10);
+    assert!(
+        audit
+            .extracted_text
+            .contains("Synthetic paragraph number 72.")
+    );
+    assert!(dir.read("letter.pdf").starts_with(b"%PDF"));
+    assert_eq!(dir.read("letter.yaml"), letter.as_bytes());
+}
+
+#[test]
+fn letter_build_rejects_invalid_yaml_and_output_aliases() {
+    let dir = TestDir::new();
+    dir.write("letter.yaml", LETTER_FIXTURE);
+    fs::hard_link(dir.0.join("letter.yaml"), dir.0.join("alias.pdf")).unwrap();
+    for output in ["letter.yaml", "alias.pdf"] {
+        build_letter(&dir, "letter.yaml", "en", output, &[], 1);
+        assert_eq!(dir.read(output), LETTER_FIXTURE.as_bytes());
+    }
+    assert_eq!(dir.read("letter.yaml"), LETTER_FIXTURE.as_bytes());
+
+    for invalid in [
+        "name: [",
+        "name: Alex Example\nsubject: Application\nsalutation: Dear team\nparagraphs: []\nclosing: Sincerely\n",
+        "name: Alex Example\nsubject: Application\nsalutation: Dear team\nparagraphs: [Example paragraph]\n",
+    ] {
+        dir.write("invalid.yaml", invalid);
+        build_letter(&dir, "invalid.yaml", "en", "out/invalid.pdf", &[], 1);
+        assert!(!dir.0.join("out/invalid.pdf").exists());
+        assert_eq!(dir.read("invalid.yaml"), invalid.as_bytes());
+    }
 }

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::domain::{
-    CvDocument, Date, DateRange, DomainError, Font, Language, LocalizedText, Section,
+    CoverLetter, CvDocument, Date, DateRange, DomainError, Font, Language, LocalizedText, Section,
 };
 
 pub(super) fn localize<'a>(doc: &'a CvDocument, language: Language) -> Result<Value, DomainError> {
@@ -83,6 +83,32 @@ pub(super) fn localize<'a>(doc: &'a CvDocument, language: Language) -> Result<Va
         })).collect::<Vec<_>>(),
         "certifications": certifications,
     }))
+}
+
+pub(super) fn localize_letter<'a>(doc: &'a CoverLetter, language: Language) -> Value {
+    let text = |value: &'a LocalizedText| value.resolve(language);
+    let optional = |value: Option<&'a LocalizedText>| value.map(text);
+
+    json!({
+        "lang": match language {
+            Language::En => "en",
+            Language::Es => "es",
+        },
+        "name": text(&doc.name),
+        "location": optional(doc.location.as_ref()),
+        "email": doc.email,
+        "phone": doc.phone,
+        "links": doc.links.iter().map(|link| json!({
+            "label": text(&link.label),
+            "url": link.url,
+        })).collect::<Vec<_>>(),
+        "date": optional(doc.date.as_ref()),
+        "recipient": optional(doc.recipient.as_ref()).map(|text| text.lines().collect::<Vec<_>>()),
+        "subject": text(&doc.subject),
+        "salutation": text(&doc.salutation),
+        "paragraphs": doc.paragraphs.iter().map(text).collect::<Vec<_>>(),
+        "closing": text(&doc.closing),
+    })
 }
 
 fn collect<'a, T, U>(

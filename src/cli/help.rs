@@ -15,13 +15,15 @@ pub(super) const ROOT: &str = guide!(
     "Workflow:
   Run setup, replace the synthetic data in cv.master.yaml, then build each
   language. Add variants for targeted copies without changing the master.
-  Run check independently before submitting any PDF.
+  Run check independently before submitting any PDF. To write a cover letter,
+  start with dqf-cv letter init.
 
 Examples:
   dqf-cv setup
   dqf-cv build --input cv.master.yaml --lang es --out out/cv-es.pdf
   dqf-cv build --input cv.master.yaml --variant variants/example.yaml --lang en --out out/targeted.pdf
   dqf-cv check out/targeted.pdf --show-text
+  dqf-cv letter build --input letter.yaml --lang en --out out/letter-en.pdf
   MCP client config:
   {\"mcpServers\":{\"dqf-cv\":{\"command\":\"dqf-cv\",\"args\":[\"mcp\"]}}}
 
@@ -135,3 +137,49 @@ Exit codes:
   1  File conflict or command error.
   2  Invalid command-line arguments."
 );
+
+pub(super) const LETTER: &str = "Workflow:
+  Create an editable YAML with letter init, replace the example text, then
+  use letter build to render and audit the letter in English or Spanish.
+
+Examples:
+  dqf-cv letter init
+  dqf-cv letter build --input letter.yaml --lang en --out out/letter-en.pdf
+
+Exit codes:
+  0  Success or help shown.
+  1  ATS failure or command error.
+  2  Invalid command-line arguments.
+
+Run dqf-cv letter <COMMAND> --help for the command's full guide.";
+
+pub(super) const LETTER_INIT: &str = "Workflow:
+  Create a bilingual cover letter starter at the given YAML path
+  (default: letter.yaml). A starter path that already exists is refused.
+  Replace the example text before building. Use {es, en} mappings or plain
+  strings for text shared between languages.
+
+Examples:
+  dqf-cv letter init
+  dqf-cv letter init applications/letter.yaml
+
+Exit codes:
+  0  Starter created or help shown.
+  1  File conflict or command error.
+  2  Invalid command-line arguments.";
+
+pub(super) const LETTER_BUILD: &str = "Workflow:
+  Validate the YAML, render the selected language, and audit the PDF in
+  memory before writing it. The default page limit is one. An ATS failure
+  prints the audit and leaves any previous PDF in place. With --json, the
+  report includes extracted text.
+  Keep the letter concise and use readable URLs as clickable link labels.
+
+Examples:
+  dqf-cv letter build --input letter.yaml --lang en --out out/letter-en.pdf
+  dqf-cv letter build --input letter.yaml --lang es --out out/letter-es.pdf --json
+
+Exit codes:
+  0  Audit passed and PDF written, or help shown.
+  1  ATS failure or command error.
+  2  Invalid command-line arguments.";

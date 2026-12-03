@@ -1,0 +1,21 @@
+name: Alex Ejemplo
+location: Ciudad Ejemplo
+email: alex@example.com
+phone: "+1 202-555-0142"
+links:
+  - { label: example.com/work, url: "https://example.com/work" }
+date: { es: "3 de diciembre de 2026", en: "December 3, 2026" }
+recipient: { es: "Selección de personal\nOficina Central", en: "Talent Acquisition\nMain Office" }
+subject: { es: "Postulación a ingeniería", en: "Engineering application" }
+salutation: { es: "Estimado equipo de selección:", en: "Dear hiring team," }
+paragraphs:
+  - es: >-
+      Diseñé una aplicación de búsqueda para una biblioteca.
+      La solución permite consultar el catálogo con conexión limitada y conserva el historial de búsqueda.
+    en: >-
+      I designed a search application for a library.
+      The application keeps a search history and lets readers browse the catalog on a slow connection.
+  - es: "También documenté el proceso y enseñé a mantener la aplicación."
+    en: "I also documented the process and taught the team how to maintain the application."
+  - "Example Labs"
+closing: { es: "Atentamente,", en: "Sincerely," }

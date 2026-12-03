@@ -95,6 +95,12 @@ Branch: `feat/dqf-cv-mvp` | Delivery: `ask-on-risk` | Forecast: ~1,660 authored 
   - Update gitignored `out/diego-e2e/cv.master.yaml` with `start: { year: 2020 }`, `end: { year: 2025 }`, and bilingual `description` for education, then rebuild `out/diego-e2e/cv-en.pdf` and `out/diego-e2e/cv-es.pdf` and verify 1-page `ATS PASS` on both.
 - Checks: TDD tests in `tests/domain.rs` and `tests/render.rs`, `cargo test --locked`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, and `dqf-cv check` + `pdftotext` on `out/diego-e2e/cv-{en,es}.pdf`.
 
+### S12 — Cover letter PDFs from editable YAML
+
+- `dqf-cv letter init [YAML]` creates a synthetic bilingual starter without overwriting an existing file. `dqf-cv letter build` accepts plain text or `es`/`en` fields and renders the chosen language from the edited YAML.
+- Render a single-column letter with the bundled fonts and Typst renderer. Audit extracted text in reading order and enforce a one-page default before writing the PDF.
+- Verify both languages, clickable links, page limits, and input-file protection. Run the existing CV and MCP regression suite.
+
 ## Tasks
 
 - [x] **T1** — Rust workspace scaffold + bilingual YAML domain model, variant merger, and `schemars` JSON Schema | Specs: S2 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (Cargo dependencies & initial build)` | Est: ~300 lines | Commit: `a3b0e84` (11/11 tests, clippy `-D warnings`, pure-Rust `serde-saphyr 2.2.0`)
@@ -106,6 +112,8 @@ Branch: `feat/dqf-cv-mvp` | Delivery: `ask-on-risk` | Forecast: ~1,660 authored 
 - [x] **T7** — GitHub Releases workflow (`.github/workflows/release.yml`), `[profile.release]` optimization, `install.sh`, and `README.md` | Specs: S9 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 5 (release/CI/installer)` | Est: ~260 lines | Commit: `ed6154b` (46/46 Rust tests, 4/4 installer tests, release binary 43M, `-31%`)
 - [x] **T8** — Optional `Date.month` (`Option<u8>`), 2-line Harvard Experience/Education layout, ATS visible-URL link guidance, and E2E PDF regeneration | Specs: S10 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `item 3 (domain Date schema & render layout)` | Est: ~180 lines | Commit: `de8f6f4` (50/50 tests, `clippy -D warnings`, `fmt`, E2E ES/EN 1-page ATS PASS)
 - [x] **T9** — Add optional `description` and `bullets` to `Education`, render in Harvard template, update docs, and regenerate `out/diego-e2e/cv-{en,es}.pdf` | Specs: S11 | Route: `delegated (hc opencode openai/gpt-6.2-sol)` | Risk: `none` | Est: ~90 lines | Commit: closing slice (55/55 tests, `clippy -D warnings`, `fmt`, E2E ES/EN 1-page ATS PASS)
+
+- [x] **T10** — Implement and verify the cover letter CLI, YAML model, template, and PDF audit | Specs: S12
 
 ## Log
 
@@ -127,3 +135,4 @@ Branch: `feat/dqf-cv-mvp` | Delivery: `ask-on-risk` | Forecast: ~1,660 authored 
 - **L10 (2026-11-27):** Completed T8 via `t8-ats-polish` (`opencode mini --model openai/gpt-6.2-sol`). Independent verification: 50/50 `cargo test --locked`, `clippy -D warnings`, `fmt --check`, `dqf-cv check` ATS PASS (1 page) on regenerated `out/diego-e2e/cv-en.pdf` (2,110 chars) and `cv-es.pdf` (2,209 chars), `pdftotext -layout` confirmed clean 2-line Harvard Company/Role and Institution/Degree+2025 separation with unbroken visible URLs. Worker cleaned up.
 - **L11 (2026-11-27):** User requested adding education description + 2020–2025 range to `cv-en`: "Podes actualizar el cv-en para agregarle descripcion a la educacion? 2020 - 2025 Durante mi formación, participé en hackatones como IEEEXtreme 18.0, fortaleciendo habilidades en planificación, análisis de requisitos y resolución de problemas. Además, he desarrollado habilidades practicas de desarrollo enfocado en la web y DevOps." Added S11/T9 (optional `description` & `bullets` on `Education`) and launched `t9-edu-desc` via `hc`.
 - **L12 (2026-11-27):** Completed T9 via `t9-edu-desc` (`opencode mini --model openai/gpt-6.2-sol`). Independent verification: 55/55 `cargo test --locked`, `clippy -D warnings`, `fmt --check`, `dqf-cv check` ATS PASS (1 page) on regenerated `out/diego-e2e/cv-en.pdf` (2,329 chars) and `cv-es.pdf` (2,470 chars) with `2020 – 2025` and education description. Worker cleaned up.
+- **L13 (2026-12-03)** — Completed T10 in the local `feat/cover-letter` checkout. The session's delegated builders were used because `hc` was unavailable and OpenCode did not start on this host. All 61 Rust tests and four installer checks passed, along with formatting and Clippy. The reference letter passed the one-page audit and independent PDF extraction. Rebuilt Spanish and English CVs matched the text, links, and page counts of the existing PDFs.

@@ -1,6 +1,6 @@
 # dqf-cv
 
-Generate ATS-friendly, single-column Harvard-style PDF CVs in English and Spanish from one YAML file. The Linux release binary includes the renderer and fonts; no Typst CLI or PDF utilities are needed.
+Generate ATS-friendly PDFs in English and Spanish from YAML, with single-column Harvard-style CVs and cover letters. The Linux release binary bundles the renderer, fonts, and PDF audit tools.
 
 ## Install from GitHub Releases
 
@@ -35,6 +35,22 @@ Use `DQF_CV_REPO` for a different `owner/repo`, or `DQF_CV_BASE_URL` for a trust
    ```
 
 3. Run `dqf-cv skill` for the agent guide, or `dqf-cv skill --install ./skills` to export it. Run `dqf-cv --help` for the full CLI.
+
+## Cover letters
+
+Run `dqf-cv letter init` to create `letter.yaml`, then replace the example
+with your own cover letter. Use `{es, en}` mappings for translated text and
+plain strings for text shared across languages.
+
+```sh
+dqf-cv letter build --input letter.yaml --lang en --out out/letter-en.pdf
+dqf-cv letter build --input letter.yaml --lang es --out out/letter-es.pdf
+```
+
+The build checks the PDF's text, reading order, links, and page count before
+writing it. The page limit defaults to one, with `--max-pages N` to override
+it. If the audit fails, any existing PDF stays in place. Use `--json` to get
+the audit report with extracted text.
 
 ## MCP over stdio
 

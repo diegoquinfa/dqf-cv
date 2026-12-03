@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use thiserror::Error;
 
-use super::{Date, LocalizedText, SkillGroup};
+use super::{Date, Link, LocalizedText, SkillGroup};
 
 #[derive(Debug, Error)]
 pub enum DomainError {
@@ -102,6 +102,41 @@ pub(super) fn validate_web_link(value: &str, path: &str) -> Result<(), DomainErr
     });
     if !has_authority || value.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return Err(invalid(path, "must be an absolute HTTP or HTTPS URL"));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_email(value: &str) -> Result<(), DomainError> {
+    let valid_email = value
+        .split_once('@')
+        .is_some_and(|(local, host)| !local.is_empty() && !host.is_empty() && !host.contains('@'));
+    if !valid_email || value.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return Err(invalid(
+            "email",
+            "must contain one @ with text on both sides and no whitespace",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_phone(value: &str) -> Result<(), DomainError> {
+    if !value.bytes().any(|c| c.is_ascii_digit())
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_digit() || b"+-(). xX#".contains(&c))
+    {
+        return Err(invalid(
+            "phone",
+            "must contain digits and only phone punctuation or spaces",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_links(links: &[Link]) -> Result<(), DomainError> {
+    for (index, link) in links.iter().enumerate() {
+        link.label.validate(&format!("links[{index}].label"))?;
+        validate_web_link(&link.url, &format!("links[{index}].url"))?;
     }
     Ok(())
 }

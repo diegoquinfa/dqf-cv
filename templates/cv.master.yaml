@@ -44,7 +44,10 @@ languages:
 
 # Optional sections may be omitted or left empty. Keep the CV to one page
 # unless a longer document is needed. Available fonts: serif or sans.
-projects: []
+projects:
+  # Keep the URL out of name. A short label is derived from url.
+  - name: Operations Dashboard
+    url: https://www.example.com/dashboard/
 certifications: []
 settings:
   max_pages: 1

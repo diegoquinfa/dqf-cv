@@ -7,7 +7,7 @@ use super::validation::{
     invalid, nonblank, validate_dates, validate_max_pages, validate_optional_text, validate_skills,
     validate_strings, validate_texts, validate_web_link,
 };
-use super::{Date, DomainError, LocalizedText};
+use super::{Date, DomainError, Language, LocalizedText};
 
 pub type Skills = Vec<SkillGroup>;
 
@@ -91,8 +91,30 @@ pub struct Project {
     pub name: LocalizedText,
     pub description: Option<LocalizedText>,
     pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url_label: Option<LocalizedText>,
     #[serde(default)]
     pub bullets: Vec<LocalizedText>,
+}
+
+impl Project {
+    /// Resolve the visible link text without changing the URL used as the destination.
+    pub fn visible_url_label(&self, language: Language) -> Option<&str> {
+        let url = self.url.as_deref()?;
+        if let Some(label) = &self.url_label {
+            return Some(label.resolve(language));
+        }
+        let short = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))
+            .unwrap_or(url);
+        Some(
+            short
+                .strip_prefix("www.")
+                .unwrap_or(short)
+                .trim_end_matches('/'),
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -219,7 +241,10 @@ impl CvDocument {
             validate_optional_text(project.description.as_ref(), &format!("{path}.description"))?;
             if let Some(url) = &project.url {
                 validate_web_link(url, &format!("{path}.url"))?;
+            } else if project.url_label.is_some() {
+                return Err(invalid(format!("{path}.url_label"), "requires url"));
             }
+            validate_optional_text(project.url_label.as_ref(), &format!("{path}.url_label"))?;
             validate_texts(&project.bullets, &format!("{path}.bullets"))?;
         }
         for (index, certification) in self.certifications.iter().enumerate() {

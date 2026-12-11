@@ -5,7 +5,7 @@ use std::process::Command;
 use dqf_cv::ats::{
     AtsError, AtsIssueSeverity, AtsReport, audit_pdf_bytes, audit_pdf_file, audit_rendered_cv,
 };
-use dqf_cv::domain::{CvDocument, Language};
+use dqf_cv::domain::{CvDocument, Language, Link, LocalizedText};
 use dqf_cv::render::render_pdf;
 use lopdf::content::{Content, Operation};
 use lopdf::{Document, Object, Stream, dictionary};
@@ -122,7 +122,71 @@ fn passes_one_page_english_and_spanish_cvs_with_clickable_links() {
         ] {
             assert!(report.links.contains(&url), "Missing {url}");
         }
+        let mut text = report.extracted_text.as_str();
+        for expected in [
+            "Example Index",
+            "example.com/index",
+            "An offline index",
+            "Indexes documents without a network connection",
+        ] {
+            let (_, rest) = text
+                .split_once(expected)
+                .unwrap_or_else(|| panic!("Missing {expected:?} in {text:?}"));
+            text = rest;
+        }
     }
+}
+
+#[test]
+fn project_annotation_does_not_substitute_for_visible_link_text() {
+    let expected = fixture();
+    let mut rendered_doc = expected.clone();
+    let project_url = rendered_doc.projects[0].url.take().unwrap();
+    rendered_doc.links.push(Link {
+        label: LocalizedText::Plain("Source code".into()),
+        url: project_url.clone(),
+    });
+    let rendered = render_pdf(&rendered_doc, Language::En).unwrap();
+    let no_project_url = audit_rendered_cv(&rendered.bytes, &rendered_doc, Language::En).unwrap();
+    assert!(no_project_url.passed);
+    assert!(no_project_url.issues.is_empty());
+
+    let report = audit_rendered_cv(&rendered.bytes, &expected, Language::En).unwrap();
+    assert!(report.passed);
+    assert!(report.links.contains(&project_url));
+    assert!(!report.extracted_text.contains("example.com/index"));
+    assert_eq!(report.issues.len(), 1);
+    assert_issue(&report, "MISSING_LINK_LABEL", AtsIssueSeverity::Warning);
+}
+
+#[test]
+fn audits_the_localized_project_label_instead_of_the_derived_label() {
+    let mut doc = fixture();
+    doc.projects[0].url_label = Some(LocalizedText::Bilingual {
+        es: "example.com/indice".into(),
+        en: "example.com/search".into(),
+    });
+    let rendered = render_pdf(&doc, Language::Es).unwrap();
+    let report = audit_rendered_cv(&rendered.bytes, &doc, Language::Es).unwrap();
+    assert!(report.passed);
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    assert!(report.extracted_text.contains("example.com/indice"));
+    assert!(!report.extracted_text.contains("example.com/index"));
+    assert!(report.links.contains(doc.projects[0].url.as_ref().unwrap()));
+}
+
+#[test]
+fn visible_project_label_does_not_substitute_for_its_annotation_target() {
+    let mut expected = fixture();
+    let rendered = render_pdf(&expected, Language::En).unwrap();
+    let other_target = "https://www.example.com/index/";
+    expected.projects[0].url = Some(other_target.into());
+    let report = audit_rendered_cv(&rendered.bytes, &expected, Language::En).unwrap();
+    assert!(report.passed);
+    assert!(report.extracted_text.contains("example.com/index"));
+    assert!(!report.links.iter().any(|uri| uri == other_target));
+    assert_eq!(report.issues.len(), 1);
+    assert_issue(&report, "MISSING_LINK", AtsIssueSeverity::Warning);
 }
 
 #[test]

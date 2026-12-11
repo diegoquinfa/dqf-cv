@@ -79,6 +79,7 @@ pub(super) fn localize<'a>(doc: &'a CvDocument, language: Language) -> Result<Va
             "name": text(&entry.name),
             "description": optional(entry.description.as_ref()),
             "url": entry.url,
+            "url_label": entry.visible_url_label(language),
             "bullets": bullets(&entry.bullets),
         })).collect::<Vec<_>>(),
         "certifications": certifications,

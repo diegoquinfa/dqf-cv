@@ -1,6 +1,75 @@
-use dqf_cv::domain::{CvDocument, CvVariant, DateRange, Font, Language, Section, Settings};
+use dqf_cv::domain::{
+    CvDocument, CvVariant, DateRange, DomainError, Font, Language, Section, Settings,
+};
 
 const MASTER: &str = include_str!("fixtures/synthetic-cv.yaml");
+const PROJECT_URL: &str = "    url: \"https://example.com/index\"\n";
+
+#[test]
+fn derives_short_project_url_labels_without_changing_the_destination() {
+    for (url, label) in [
+        ("https://github.com/a/b", "github.com/a/b"),
+        ("https://www.example.com/x/", "example.com/x"),
+        ("http://example.com", "example.com"),
+    ] {
+        let yaml = MASTER.replace(PROJECT_URL, &format!("    url: {url}\n"));
+        let doc = CvDocument::from_yaml(&yaml).unwrap();
+        let project = &doc.projects[0];
+        assert_eq!(project.visible_url_label(Language::En), Some(label));
+        assert_eq!(project.url.as_deref(), Some(url));
+        assert!(
+            serde_json::to_value(project)
+                .unwrap()
+                .get("url_label")
+                .is_none()
+        );
+    }
+}
+
+#[test]
+fn project_url_label_overrides_the_derived_label_in_each_language() {
+    let yaml = MASTER.replace(
+        PROJECT_URL,
+        &format!(
+            "{PROJECT_URL}    url_label: {{ es: example.com/indice, en: example.com/search }}\n"
+        ),
+    );
+    let doc = CvDocument::from_yaml(&yaml).unwrap();
+    let project = &doc.projects[0];
+    assert_eq!(
+        project.visible_url_label(Language::Es),
+        Some("example.com/indice")
+    );
+    assert_eq!(
+        project.visible_url_label(Language::En),
+        Some("example.com/search")
+    );
+    assert_eq!(project.url.as_deref(), Some("https://example.com/index"));
+}
+
+#[test]
+fn rejects_project_url_label_without_a_url() {
+    let yaml = MASTER.replace(PROJECT_URL, "    url_label: example.com/index\n");
+    let error = CvDocument::from_yaml(&yaml).unwrap_err();
+    assert!(matches!(
+        error,
+        DomainError::InvalidField { ref path, .. } if path == "projects[0].url_label"
+    ));
+    assert_eq!(error.to_string(), "projects[0].url_label: requires url");
+}
+
+#[test]
+fn validates_project_url_label_in_both_languages() {
+    let yaml = MASTER.replace(
+        PROJECT_URL,
+        &format!("{PROJECT_URL}    url_label: {{ es: ' ', en: example.com/index }}\n"),
+    );
+    let error = CvDocument::from_yaml(&yaml).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "projects[0].url_label.es: must not be blank"
+    );
+}
 
 fn with_education_details(fields: &str) -> String {
     MASTER.replace("languages:\n", &format!("{fields}languages:\n"))

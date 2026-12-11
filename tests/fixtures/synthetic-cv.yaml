@@ -38,9 +38,11 @@ education:
 languages:
   - { name: English, level: Fluent }
 projects:
+  # Keep the URL out of the project name; the heading displays it separately.
   - name: Example Index
     description: An offline index
     url: "https://example.com/index"
+    bullets: [Indexes documents without a network connection]
 certifications:
   - name: Example Certificate
     issuer: Example Academy

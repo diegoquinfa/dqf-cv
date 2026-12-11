@@ -38,6 +38,11 @@ education:
 languages:
   - name: { es: Inglés, en: English }
     level: { es: Avanzado, en: Advanced }
+projects:
+  # Keep the URL out of name. Set url_label only to override the derived label.
+  - name: Reporting Toolkit
+    url: https://www.example.com/projects/reporting/
+    url_label: example.com/projects/reporting
 settings:
   max_pages: 1
   font: serif

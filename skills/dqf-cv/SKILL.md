@@ -4,7 +4,7 @@ description: "Trigger: CV, resume, Harvard ATS, bilingual PDF, dqf-cv. Build and
 license: Apache-2.0
 metadata:
   author: diegoquinfa
-  version: '1.1'
+  version: '1.2'
 ---
 
 ## Activation Contract

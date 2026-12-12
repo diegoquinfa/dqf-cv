@@ -42,6 +42,7 @@ jobs:
           persist-credentials: false
       - name: Install musl toolchain
         run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f ! -name 'ubuntu.sources' -delete
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
           rustup toolchain install stable --profile minimal

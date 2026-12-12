@@ -11,8 +11,9 @@
   by the candidate's experience.
 - Aim for one page. If content overflows, shorten or tailor it before raising
   the page limit. Review extracted text for order and missing content.
-- `build` and `render_cv` audit against the source document. A standalone
-  `check` has no YAML for source-specific heading or contact comparisons.
+- `build` and `render_cv` audit against the source document, including
+  clickable targets and visible labels for header and project links. A
+  standalone `check` has no YAML for source-specific comparisons.
   Passing these checks does not guarantee acceptance by any particular ATS.
 
 ## YAML contract
@@ -28,6 +29,12 @@ JSON Schemas of the master (`cv_document`) and overlay (`cv_variant`).
   a current role.
 - Use stable experience IDs and factual bullets. Use tags for targeted
   variants. Omit `projects` and `certifications` if not needed.
+- Keep URLs out of `projects[].name`. Put the full destination in
+  `projects[].url`. The heading reads **Name** · `short-url`: the bold name
+  is not a link, and the short URL after the middle dot is clickable. For
+  example, `https://www.example.com/demo/` displays as `example.com/demo`.
+  Set `projects[].url_label` only to override that label with a shared or
+  bilingual short URL. It requires `url`.
 - Add a short paragraph in `education[].description`, a list of achievements
   in `education[].bullets`, or both. These optional fields appear below the
   degree and dates. Each value can be bilingual or a shared string. Omit

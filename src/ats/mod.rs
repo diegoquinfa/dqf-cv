@@ -86,7 +86,7 @@ pub fn audit_pdf_file(path: impl AsRef<Path>, max_pages: u32) -> Result<AtsRepor
     audit_pdf_bytes(&bytes, max_pages, &[], &[])
 }
 
-/// Audit a Harvard PDF against the source CV's page limit, populated sections and contact details.
+/// Audit a Harvard PDF against the source CV's page limit, populated sections, contact details, and links.
 pub fn audit_rendered_cv(
     bytes: &[u8],
     doc: &CvDocument,
@@ -126,13 +126,35 @@ pub fn audit_rendered_cv(
                 .iter()
                 .filter_map(|entry| entry.url.as_deref()),
         );
-    let mut seen = HashSet::new();
-    for uri in expected_links.filter(|uri| seen.insert(*uri)) {
+    let mut seen_uris = HashSet::new();
+    for uri in expected_links.filter(|uri| seen_uris.insert(*uri)) {
         if !report.links.iter().any(|link| link == uri) {
             report.issue(
                 "MISSING_LINK",
                 AtsIssueSeverity::Warning,
                 format!("Expected clickable URI {uri:?} was not found in the PDF annotations."),
+            );
+        }
+    }
+    let expected_labels = doc
+        .links
+        .iter()
+        .map(|link| link.label.resolve(language))
+        .chain(
+            doc.projects
+                .iter()
+                .filter_map(|entry| entry.visible_url_label(language)),
+        );
+    let text = normalize_whitespace(&report.extracted_text);
+    let mut missing_labels = HashSet::new();
+    for label in expected_labels.map(normalize_whitespace) {
+        if (label.is_empty() || !text.contains(&label)) && missing_labels.insert(label.clone()) {
+            report.issue(
+                "MISSING_LINK_LABEL",
+                AtsIssueSeverity::Warning,
+                format!(
+                    "Expected visible link label {label:?} was not found in the extracted text."
+                ),
             );
         }
     }

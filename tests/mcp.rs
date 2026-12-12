@@ -235,6 +235,15 @@ fn lists_three_tools_and_exports_both_domain_schemas() {
 
     let data = mcp.data("get_schema", json!({}));
     assert_eq!(data["cv_document"], json!(CvDocument::json_schema()));
+    let project = &data["cv_document"]["$defs"]["Project"];
+    assert!(
+        project["properties"]["url_label"]["anyOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|choice| choice["$ref"] == "#/$defs/LocalizedText")
+    );
+    assert_eq!(project["required"], json!(["name"]));
     assert_eq!(data["cv_variant"], json!(CvVariant::json_schema()));
     let rules = data["ats_rules"].as_array().unwrap();
     assert!(

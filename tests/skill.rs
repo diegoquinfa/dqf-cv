@@ -113,7 +113,7 @@ fn printed_skill_has_valid_frontmatter_ordered_sections_and_local_links() {
     assert_eq!(header.name, "dqf-cv");
     assert_eq!(header.license, "Apache-2.0");
     assert_eq!(header.metadata.author, "diegoquinfa");
-    assert_eq!(header.metadata.version, "1.1");
+    assert_eq!(header.metadata.version, "1.2");
     assert!(header.description.starts_with("Trigger:"));
     assert!(header.description.chars().count() <= 160);
     let description = yaml

@@ -68,6 +68,12 @@ fn english_cv_has_letter_size_clickable_contact_and_linear_text() {
                 .unwrap()
         })
         .collect();
+    assert_eq!(
+        uris.iter()
+            .filter(|&&uri| uri == b"https://example.com/index")
+            .count(),
+        1
+    );
     for uri in [
         "mailto:alex@example.com",
         "https://example.com/work",
@@ -106,14 +112,56 @@ fn english_cv_has_letter_size_clickable_contact_and_linear_text() {
             "Languages",
             "English: Fluent",
             "Projects",
-            "Example Index",
+            "Example Index · example.com/index",
             "An offline index",
+            "Indexes documents without a network connection",
             "Certifications",
             "Example Certificate",
             "Aug 2024",
             "Example Academy",
         ],
     );
+}
+
+#[test]
+fn project_heading_uses_the_localized_override_instead_of_the_derived_url() {
+    let yaml = include_str!("fixtures/synthetic-cv.yaml").replace(
+        "    url: \"https://example.com/index\"\n",
+        concat!(
+            "    url: \"https://example.com/index\"\n",
+            "    url_label: { es: example.com/indice, en: example.com/search }\n",
+        ),
+    );
+    let doc = CvDocument::from_yaml(&yaml).unwrap();
+    for (language, label, other_label) in [
+        (Language::En, "example.com/search", "example.com/indice"),
+        (Language::Es, "example.com/indice", "example.com/search"),
+    ] {
+        let (_, _, text) = one_page(&doc, language);
+        assert_order(
+            &text,
+            &[&format!("Example Index · {label}"), "An offline index"],
+        );
+        assert!(!text.contains(other_label), "{text}");
+        assert!(!text.contains("example.com/index"), "{text}");
+    }
+}
+
+#[test]
+fn project_without_a_url_keeps_its_plain_heading_and_body() {
+    let mut doc = fixture();
+    doc.projects[0].url = None;
+    let (pdf, page, text) = one_page(&doc, Language::En);
+    assert_order(
+        &text,
+        &[
+            "Projects Example Index An offline index",
+            "Indexes documents without a network connection",
+            "Certifications",
+        ],
+    );
+    assert!(!text.contains("example.com/index"), "{text}");
+    assert_eq!(pdf.get_page_annotations(page).unwrap().len(), 2);
 }
 
 #[test]
@@ -137,7 +185,7 @@ fn visible_contact_urls_stay_whole_when_the_contact_row_wraps() {
 }
 
 #[test]
-fn harvard_places_company_and_institution_above_role_and_degree() {
+fn harvard_preserves_heading_alignment_and_keeps_the_project_url_inline() {
     let mut doc = fixture();
     doc.education[0].location = Some(LocalizedText::Plain("Campus City".into()));
     doc.education[0].end.as_mut().unwrap().month = None;
@@ -164,13 +212,13 @@ fn harvard_places_company_and_institution_above_role_and_degree() {
                     y + sy * value(5),
                 );
             }
-            "Tf" => font = Some(fonts[op.operands[0].as_name().unwrap()]),
+            "Tf" => font = Some((fonts[op.operands[0].as_name().unwrap()], value(1))),
             "Tm" => {
                 let (sx, sy, x, y) = transform;
                 position = (x + sx * value(4), y + sy * value(5));
             }
             "TJ" | "Tj" => {
-                let font = font.unwrap();
+                let (font, size) = font.unwrap();
                 let encoding = font.get_font_encoding(&pdf).unwrap();
                 let parts = match op.operands.as_slice() {
                     [Object::Array(parts)] => parts,
@@ -183,14 +231,14 @@ fn harvard_places_company_and_institution_above_role_and_degree() {
                     .collect();
                 let font_name = font.get(b"BaseFont").unwrap().as_name().unwrap();
                 let font_name = std::str::from_utf8(font_name).unwrap();
-                runs.push((text, position, font_name));
+                runs.push((text, position, font_name, size));
             }
             _ => {}
         }
     }
     let run = |needle: &str| {
         runs.iter()
-            .find(|(text, _, _)| text == needle)
+            .find(|(text, _, _, _)| text.trim() == needle)
             .unwrap_or_else(|| panic!("missing text run {needle:?}: {runs:?}"))
     };
     for (upper_left, upper_right, lower_left, lower_right) in [
@@ -207,10 +255,10 @@ fn harvard_places_company_and_institution_above_role_and_degree() {
             "2023",
         ),
     ] {
-        let (_, (ul_x, ul_y), ul_font) = run(upper_left);
-        let (_, (ur_x, ur_y), _) = run(upper_right);
-        let (_, (ll_x, ll_y), ll_font) = run(lower_left);
-        let (_, (lr_x, lr_y), _) = run(lower_right);
+        let (_, (ul_x, ul_y), ul_font, _) = run(upper_left);
+        let (_, (ur_x, ur_y), _, _) = run(upper_right);
+        let (_, (ll_x, ll_y), ll_font, _) = run(lower_left);
+        let (_, (lr_x, lr_y), _, _) = run(lower_right);
         assert!(
             (ul_y - ur_y).abs() < 0.1,
             "{upper_left} and {upper_right} must share a row"
@@ -228,6 +276,56 @@ fn harvard_places_company_and_institution_above_role_and_degree() {
         assert!(ul_font.contains("Bold"), "{ul_font}");
         assert!(ll_font.contains("Italic"), "{ll_font}");
     }
+    let (_, (name_x, name_y), name_font, name_size) = run("Example Index");
+    let (_, (url_x, url_y), url_font, url_size) = run("example.com/index");
+    assert!(
+        (name_y - url_y).abs() < 0.1,
+        "Project name and URL must share a row"
+    );
+    let (_, (dot_x, dot_y), _, _) = run("·");
+    assert!((name_y - dot_y).abs() < 0.1);
+    assert!(name_x < dot_x && dot_x < url_x);
+    assert!(
+        url_x - dot_x < *name_size,
+        "URL must follow the separator inline"
+    );
+    assert!(name_font.contains("Bold"), "{name_font}");
+    assert_eq!(
+        url_font,
+        &run("An offline index").2,
+        "URL must use body weight"
+    );
+    assert!((url_size - 0.9 * name_size).abs() < 0.1);
+
+    let annotations = pdf.get_page_annotations(page).unwrap();
+    let link = annotations
+        .iter()
+        .find(|annotation| {
+            annotation
+                .get(b"A")
+                .and_then(Object::as_dict)
+                .and_then(|action| action.get(b"URI"))
+                .and_then(Object::as_str)
+                .is_ok_and(|uri| uri == b"https://example.com/index")
+        })
+        .expect("missing project link annotation");
+    let rect = link.get(b"Rect").unwrap().as_array().unwrap();
+    let left = rect[0].as_float().unwrap();
+    let bottom = rect[1].as_float().unwrap();
+    let right = rect[2].as_float().unwrap();
+    let top = rect[3].as_float().unwrap();
+    assert!(
+        (left - url_x).abs() < 0.1 && left > *dot_x,
+        "Annotation must start at the URL, not cover its heading or separator"
+    );
+    assert!(
+        bottom <= *url_y && *url_y <= top,
+        "Link must cover the URL row"
+    );
+    assert!(
+        right > left && right < 575.0,
+        "Link must stay off the right margin"
+    );
 }
 
 #[test]

@@ -89,8 +89,13 @@
 #if cv.projects.len() > 0 {
   section(cv.headings.projects)
   for entry in cv.projects {
-    block(below: 0.75em)[
-      #block(above: 0pt, below: 0.58em, sticky: true, strong(linked(entry.name, entry.url)))
+    block(below: 0.85em)[
+      #block(above: 0pt, below: 0.58em, sticky: true,
+        strong(entry.name) + if entry.url != none {
+          set text(size: 0.9em, fill: rgb("#555555"))
+          [ · ] + linked(entry.url_label, entry.url)
+        },
+      )
       #if entry.description != none { block(above: 0pt, below: 0.55em, text(entry.description)) }
       #bullets(entry.bullets)
     ]
